@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gnnrel"
+version = "0.1.0"
+description = "Reliability of GNN node classification across structural regimes: accuracy, calibration and conformal coverage under homophily and degree shift."
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "MIT"}
+dependencies = ["torch>=2.1", "numpy", "pandas", "matplotlib", "scipy", "tabulate"]
+
+[project.optional-dependencies]
+data = ["torch_geometric>=2.4"]     # only for downloading real benchmarks + reference tests
+dev = ["pytest", "torch_geometric>=2.4"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+filterwarnings = ["ignore::DeprecationWarning", "ignore::FutureWarning", "ignore::UserWarning"]
