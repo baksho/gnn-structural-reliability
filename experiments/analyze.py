@@ -1,0 +1,294 @@
+"""Turn results/raw/*.jsonl into tidy CSVs, figures and markdown tables.
+
+    python experiments/analyze.py
+"""
+from __future__ import annotations
+
+import gzip
+import json
+import os
+
+import matplotlib
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import matplotlib.ticker
+import numpy as np
+import pandas as pd
+from scipy import stats
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+RAW, RES, FIG = (os.path.join(ROOT, p) for p in ("results/raw", "results", "figures"))
+
+# Validated categorical palettes (light mode); identity is also carried by marker + label.
+MODEL_STYLE = {"mlp": ("#257de0", "o", "MLP"), "gcn": ("#f47230", "s", "GCN"),
+               "sage": ("#00b894", "^", "GraphSAGE"), "gat": ("#f2a600", "D", "GAT")}
+METHOD_STYLE = {"standard": ("#6a4ce2", "o", "Standard CP"), "mondrian": ("#008a17", "s", "Mondrian (degree)"),
+                "weighted": ("#ec4647", "^", "Weighted CP"), "daps": ("#f2a600", "D", "DAPS"),
+                "mondrian_weighted": ("#00b894", "v", "Mondrian + within-bin weights", "--")}
+METHOD_ORDER = ("standard", "daps", "weighted", "weighted_fine", "mondrian", "mondrian_weighted")
+INK, MUTED, GRID = "#1f1f1f", "#6b6b6b", "#e6e6e6"
+plt.rcParams.update({"font.size": 10, "axes.edgecolor": MUTED, "axes.labelcolor": INK, "xtick.color": MUTED,
+                     "ytick.color": MUTED, "axes.spines.top": False, "axes.spines.right": False,
+                     "axes.grid": True, "grid.color": GRID, "grid.linewidth": 0.8, "legend.frameon": False,
+                     "figure.dpi": 130, "savefig.bbox": "tight"})
+
+
+def _raw_path(exp):
+    """Prefer a fresh .jsonl from a local run; fall back to the committed .jsonl.gz."""
+    for ext in (".jsonl", ".jsonl.gz"):
+        path = os.path.join(RAW, exp + ext)
+        if os.path.exists(path):
+            return path
+    return None
+
+
+def load(exp):
+    path = _raw_path(exp)
+    opener = gzip.open if path.endswith(".gz") else open
+    with opener(path, "rt") as f:
+        return [json.loads(l) for l in f if l.strip()]
+
+
+def ci95(x):
+    x = np.asarray(x, float)
+    x = x[~np.isnan(x)]
+    if len(x) < 2:
+        return np.nan
+    return stats.t.ppf(0.975, len(x) - 1) * x.std(ddof=1) / np.sqrt(len(x))
+
+
+def agg(df, by, cols):
+    g = df.groupby(by)
+    out = g[cols].mean()
+    for c in cols:
+        out[c + "_ci"] = g[c].apply(ci95)
+    out["n_seeds"] = g.size()
+    return out.reset_index()
+
+
+def tidy(rows):
+    base, bins, conf = [], [], []
+    for r in rows:
+        meta = {k: r[k] for k in ("exp", "graph", "model", "seed", "beta") if k in r}
+        meta["h"] = r.get("h", np.nan)
+        base.append({k: v for k, v in r.items() if k not in ("per_bin", "conformal")})
+        for b in r["per_bin"]:
+            bins.append({**meta, **b})
+        c = pd.DataFrame(r["conformal"])
+        c = c.drop(columns="resample").groupby("method").mean(numeric_only=True).reset_index()
+        for rec in c.to_dict("records"):
+            conf.append({**meta, **rec})
+    return pd.DataFrame(base), pd.DataFrame(bins), pd.DataFrame(conf)
+
+
+def errline(ax, x, y, e, style, label=True):
+    color, marker, name = style[:3]
+    ls = style[3] if len(style) > 3 else "-"
+    if len(x) == 0:
+        return
+    ax.plot(x, y, color=color, marker=marker, ms=5, lw=2, ls=ls, label=name)
+    ax.fill_between(x, y - e, y + e, color=color, alpha=0.15, lw=0)
+    if label:
+        ax.annotate(name, (x[-1], y[-1]), xytext=(5, 0), textcoords="offset points",
+                    color=INK, fontsize=8, va="center")
+
+
+# ------------------------------------------------------------------ E1
+def e1(md):
+    base, bins, conf = tidy(load("e1"))
+    base.to_csv(os.path.join(RES, "e1_overall.csv"), index=False)
+    bins.to_csv(os.path.join(RES, "e1_degree_bins.csv"), index=False)
+    conf.to_csv(os.path.join(RES, "e1_conformal.csv"), index=False)
+    a = agg(base, ["model", "h"], ["acc", "ece_raw", "ece_ts", "edge_hom", "adj_hom", "temperature"])
+
+    # Fig 1: accuracy vs homophily with theory markers
+    fig, ax = plt.subplots(figsize=(7.2, 4.2))
+    for m, st in MODEL_STYLE.items():
+        d = a[a.model == m].sort_values("h")
+        errline(ax, d.edge_hom.values, d.acc.values, d.acc_ci.values, st, label=False)
+    for xv, txt, yv in [(0.12, "P1: GCN min predicted at h*≈0.12", 0.315), (0.2, "P3: SAGE min predicted at 1/C=0.2", 0.285),
+                        (0.39, "P2: GCN > MLP predicted for h>0.39", 0.255)]:
+        ax.axvline(xv, color=MUTED, ls="--", lw=1)
+        ax.text(xv + 0.008, yv, txt, fontsize=7.5, color=MUTED)
+    ax.set(xlabel="realised edge homophily", ylabel="test accuracy",
+           title="E1. Accuracy vs homophily on DC-CSBM (C=5, mean degree 10); mean ± 95% CI, 5 seeds")
+    ax.title.set_fontsize(9.5)
+    ax.legend(loc="lower right", fontsize=8)
+    ax.set_xlim(-0.02, 1.02)
+    ax.set_ylim(0.24, 1.03)
+    fig.savefig(os.path.join(FIG, "e1_accuracy_vs_homophily.png"))
+    plt.close(fig)
+
+    # P1/P3 check: argmin locations per seed
+    rows = []
+    for m in MODEL_STYLE:
+        d = base[base.model == m]
+        mins = d.loc[d.groupby("seed").acc.idxmin(), "h"].values
+        rows.append(f"| {MODEL_STYLE[m][2]} | {', '.join(f'{v:g}' for v in mins)} |")
+    md.append("### E1: homophily location of the accuracy minimum (per seed)\n\n| model | argmin h per seed |\n|---|---|\n"
+              + "\n".join(rows) + "\n")
+    # P2: smallest h at which GCN > MLP (mean)
+    piv = a.pivot(index="h", columns="model", values="acc")
+    md.append("### E1: mean accuracy by homophily\n\n" + (piv[list(MODEL_STYLE)].round(3)
+              .rename(columns={k: v[2] for k, v in MODEL_STYLE.items()}).to_markdown()) + "\n")
+
+    # Fig 2: degree-bin accuracy, P4 (sign flip)
+    fig, axes = plt.subplots(1, 4, figsize=(13, 3.6), sharey=False)
+    for ax, h in zip(axes, [0.1, 0.15, 0.4, 0.7]):
+        bh = bins[bins.h == h]
+        ab = agg(bh, ["model", "bin"], ["acc", "mean_deg"])
+        for m in ("mlp", "gcn", "sage"):
+            d = ab[ab.model == m].sort_values("bin")
+            errline(ax, d.mean_deg.values, d.acc.values, d.acc_ci.values, MODEL_STYLE[m], label=False)
+        ax.set_xscale("log")
+        ax.set_xticks([4, 6, 10, 20])
+        ax.xaxis.set_major_formatter(matplotlib.ticker.ScalarFormatter())
+        ax.xaxis.set_minor_formatter(matplotlib.ticker.NullFormatter())
+        ax.set(title=f"h = {h}", xlabel="mean degree of quintile (log)")
+    axes[0].set_ylabel("test accuracy")
+    axes[0].legend(fontsize=8)
+    fig.suptitle("E1. Accuracy by node-degree quintile at four homophily levels (P4); mean ± 95% CI, 5 seeds", fontsize=10, y=1.03)
+    fig.savefig(os.path.join(FIG, "e1_accuracy_by_degree.png"))
+    plt.close(fig)
+    slopes = []
+    for h in (0.0, 0.1, 0.15, 0.4, 0.7, 0.9):
+        for m in ("mlp", "gcn", "sage"):
+            d = bins[(bins.h == h) & (bins.model == m)]
+            lo, hi = d[d.bin == d.bin.min()].acc, d[d.bin == d.bin.max()].acc
+            slopes.append({"h": h, "model": MODEL_STYLE[m][2], "acc_lowest_deg_bin": lo.mean(),
+                           "acc_highest_deg_bin": hi.mean(), "diff(high-low)": hi.mean() - lo.mean(),
+                           "diff_ci": ci95(hi.values - lo.values)})
+    md.append("### E1: degree effect (highest minus lowest degree quintile)\n\n"
+              + pd.DataFrame(slopes).round(3).to_markdown(index=False) + "\n")
+
+    # Fig 3: calibration vs homophily
+    fig, axes = plt.subplots(1, 2, figsize=(10, 3.6), sharey=True)
+    for ax, col, ttl in zip(axes, ["ece_raw", "ece_ts"], ["before temperature scaling", "after temperature scaling"]):
+        for m, st in MODEL_STYLE.items():
+            d = a[a.model == m].sort_values("h")
+            errline(ax, d.edge_hom.values, d[col].values, d[col + "_ci"].values, st, label=False)
+        ax.set(title=ttl, xlabel="realised edge homophily")
+    axes[0].set_ylabel("ECE (15 bins)")
+    axes[1].legend(fontsize=8)
+    fig.suptitle("E1. Expected calibration error vs homophily", fontsize=10, y=1.02)
+    fig.savefig(os.path.join(FIG, "e1_calibration.png"))
+    plt.close(fig)
+    md.append("### E1: ECE before/after temperature scaling and fitted T (mean over h grid)\n\n"
+              + base.groupby("model")[["ece_raw", "ece_ts", "temperature"]].mean().round(3).to_markdown() + "\n")
+
+    # conformal under exchangeability: marginal OK, conditional per degree bin?
+    c = conf[conf.method == "standard"]
+    covcols = sorted([k for k in c.columns if k.startswith("cov_bin")])
+    t = c.groupby(["h", "model"])[["coverage", "size"] + covcols].mean().reset_index()
+    t = t[t.h.isin([0.1, 0.7])]
+    md.append("### E1: standard split CP (alpha=0.1, APS, random split, 20 re-splits): marginal vs per-degree-bin coverage\n\n"
+              + t.round(3).to_markdown(index=False) + "\n")
+    return base
+
+
+# ------------------------------------------------------------------ E3 / E4 shared
+def conformal_table(conf, keys):
+    """Per-bin coverages are averaged over seeds/resamples *first*; the worst bin is
+    the minimum of those averages. (The minimum of per-draw coverages is biased low
+    because it picks the luckiest-bad bin in every draw.)"""
+    bincols = sorted(c for c in conf.columns if c.startswith("cov_bin"))
+    cols = ["coverage", "cov_bin0", "size", "size_bin0", "n_calib_low_bin"]
+    g = conf.groupby(keys + ["method"])
+    out = g[cols].mean()
+    out["cov_bin0_ci"] = g["cov_bin0"].apply(ci95)
+    out["worst_bin_cov"] = g[bincols].mean().min(axis=1)
+    out = out.reset_index()
+    order = {m: i for i, m in enumerate(METHOD_ORDER)}
+    return out.sort_values(keys + ["method"], key=lambda s: s.map(order) if s.name == "method" else s)
+
+
+def e3(md):
+    base, bins, conf = tidy(load("e3"))
+    base.to_csv(os.path.join(RES, "e3_overall.csv"), index=False)
+    conf.to_csv(os.path.join(RES, "e3_conformal.csv"), index=False)
+    tab = conformal_table(conf, ["model", "beta"])
+    tab.to_csv(os.path.join(RES, "e3_summary.csv"), index=False)
+
+    fig, axes = plt.subplots(2, 3, figsize=(11.5, 6.4), sharex=True)
+    for row, model in enumerate(("gcn", "sage")):
+        for ax, col, ttl in zip(axes[row], ["coverage", "cov_bin0", "size"],
+                                ["marginal coverage", "coverage, lowest-degree quintile", "mean set size"]):
+            for meth, st in METHOD_STYLE.items():
+                d = conf[(conf.model == model) & (conf.method == meth)]
+                ag = d.groupby("beta")[col].agg(["mean", ci95]).reset_index()
+                errline(ax, ag.beta.values, ag["mean"].values, ag["ci95"].values, st, label=False)
+            if col != "size":
+                ax.axhline(0.9, color=INK, lw=1, ls=":")
+            ax.set_title(f"{MODEL_STYLE[model][2]}: {ttl}", fontsize=9)
+            if row == 1:
+                ax.set_xlabel("selection bias β")
+            ax.set_xticks([0, 1, 2])
+    axes[0, 0].legend(fontsize=8)
+    fig.suptitle("E3. Conformal prediction under hub-biased labelling, P(labelled) ∝ (deg+1)^β; DC-CSBM h=0.7, α=0.1 (dotted = target 0.9);\n"
+                 "mean ± 95% CI over 10 seeds × 20 calibration re-draws",
+                 fontsize=10, y=1.02)
+    fig.savefig(os.path.join(FIG, "e3_selection_bias.png"))
+    plt.close(fig)
+
+    acc = agg(base, ["model", "beta"], ["acc", "ece_raw", "ece_ts", "calib_mean_deg", "test_mean_deg"])
+    md.append("### E3: model quality under selection bias\n\n" + acc.round(3).to_markdown(index=False) + "\n")
+    md.append("### E3: conformal methods under selection bias (alpha=0.1)\n\n" + tab.round(3).to_markdown(index=False) + "\n")
+
+
+def e4(md):
+    base, bins, conf = tidy(load("e4"))
+    base.to_csv(os.path.join(RES, "e4_overall.csv"), index=False)
+    bins.to_csv(os.path.join(RES, "e4_degree_bins.csv"), index=False)
+    conf.to_csv(os.path.join(RES, "e4_conformal.csv"), index=False)
+    stats_ = base.groupby("graph")[["n_nodes", "n_edges", "edge_hom", "adj_hom"]].first()
+    md.append("### E4: datasets\n\n" + stats_.round(3).to_markdown() + "\n")
+    acc = agg(base[base.beta == 0], ["graph", "model"], ["acc", "ece_raw", "ece_ts"])
+    md.append("### E4: accuracy / calibration, random split\n\n" + acc.round(3).to_markdown(index=False) + "\n")
+    lowhigh = []
+    for (g, m), d in bins[bins.beta == 0].groupby(["graph", "model"]):
+        lo, hi = d[d.bin == d.bin.min()], d[d.bin == d.bin.max()]
+        lowhigh.append({"graph": g, "model": m, "acc_low_deg": lo.acc.mean(), "acc_high_deg": hi.acc.mean(),
+                        "ece_ts_low_deg": lo.ece_ts.mean(), "ece_ts_high_deg": hi.ece_ts.mean()})
+    md.append("### E4: lowest vs highest degree quintile (random split)\n\n"
+              + pd.DataFrame(lowhigh).round(3).to_markdown(index=False) + "\n")
+    tab = conformal_table(conf, ["graph", "model", "beta"])
+    tab.to_csv(os.path.join(RES, "e4_summary.csv"), index=False)
+    md.append("### E4: conformal methods (alpha=0.1)\n\n" + tab.round(3).to_markdown(index=False) + "\n")
+
+    # Fig: low-degree coverage per dataset, GCN and GraphSAGE, beta 0 vs 1
+    graphs = list(dict.fromkeys(base.graph))
+    fig, axes = plt.subplots(2, len(graphs), figsize=(3.1 * len(graphs), 6.4), sharey=True, sharex=True)
+    for row, model in enumerate(("gcn", "sage")):
+        for ax, g in zip(axes[row], graphs):
+            for meth, st in METHOD_STYLE.items():
+                d = conf[(conf.graph == g) & (conf.model == model) & (conf.method == meth)]
+                ag = d.groupby("beta")["cov_bin0"].agg(["mean", ci95]).reset_index()
+                errline(ax, ag.beta.values, ag["mean"].values, ag["ci95"].values, st, label=False)
+            ax.axhline(0.9, color=INK, lw=1, ls=":")
+            ax.set_title(f"{MODEL_STYLE[model][2]} · {g}", fontsize=9)
+            ax.set_xticks([0, 1])
+            if row == 1:
+                ax.set_xlabel("selection bias β")
+        axes[row, 0].set_ylabel("coverage, lowest-degree bin")
+    axes[0, 0].legend(fontsize=7.5, loc="lower left")
+    fig.suptitle("E4. Real graphs: coverage of the lowest-degree bin, random (β=0) vs hub-biased (β=1) labels;\n"
+                 "α=0.1 (dotted = target), mean ± 95% CI over 5 seeds × 20 calibration re-draws", fontsize=10, y=1.02)
+    fig.savefig(os.path.join(FIG, "e4_real_low_degree_coverage.png"))
+    plt.close(fig)
+
+
+def main():
+    os.makedirs(FIG, exist_ok=True)
+    md = ["# Auto-generated result tables\n\nGenerated by `experiments/analyze.py` from `results/raw/*.jsonl`. "
+          "Bins are degree quintiles over all nodes (bin 0 = lowest degree).\n"]
+    for name, fn in (("e1", e1), ("e3", e3), ("e4", e4)):
+        if _raw_path(name):
+            fn(md)
+    with open(os.path.join(RES, "summary.md"), "w") as f:
+        f.write("\n".join(md))
+    print("wrote results/summary.md and figures/")
+
+
+if __name__ == "__main__":
+    main()
