@@ -48,6 +48,7 @@ def jobs_for(exp: str, quick: bool):
             yield {"exp": "e3", "graph": "csbm_h0.7", "h": 0.7, "model": m, "seed": s, "beta": b}
     elif exp == "e4":
         names = ["Cora"] if quick else ["Cora", "CiteSeer", "PubMed", "chameleon", "squirrel", "actor"]
+        seeds = range(2) if quick else range(10)    # seeds 5 to 9 were added after the first five (resumable)
         for d, b, m, s in itertools.product(names, [0.0, 1.0], MODELS, seeds):
             yield {"exp": "e4", "graph": d, "model": m, "seed": s, "beta": b}
     elif exp == "e5":   # depth test for P4 (docs/THEORY.md, section 3); pre-registered
@@ -114,6 +115,7 @@ def main():
     ap.add_argument("--exp", default="all")
     ap.add_argument("--workers", type=int, default=2)
     ap.add_argument("--quick", action="store_true")
+    ap.add_argument("--graphs", nargs="*", default=None, help="restrict e4 to these dataset names")
     args = ap.parse_args()
     os.makedirs(RAW, exist_ok=True)
     exps = ["e1", "e3", "e4", "e5"] if args.exp == "all" else [args.exp]
@@ -123,7 +125,8 @@ def main():
         if os.path.exists(path):
             with open(path) as f:
                 done = {key(json.loads(l)) for l in f if l.strip()}
-        todo = [j for j in jobs_for(exp, args.quick) if key(j) not in done]
+        todo = [j for j in jobs_for(exp, args.quick) if key(j) not in done
+                and (args.graphs is None or exp != "e4" or j["graph"] in args.graphs)]
         # slow GAT jobs first so the pool tail is short
         todo.sort(key=lambda j: j["model"] != "gat")
         print(f"[{exp}] {len(todo)} jobs to run ({len(done)} already done)", flush=True)

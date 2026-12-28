@@ -28,7 +28,8 @@ METHOD_STYLE = {"standard": ("#6a4ce2", "o", "Standard CP"), "mondrian": ("#008a
                 "mondrian_weighted": ("#00b894", "v", "Mondrian + within-bin weights", "--")}
 METHOD_ORDER = ("standard", "daps", "weighted", "weighted_fine", "mondrian", "mondrian_weighted")
 INK, MUTED, GRID = "#1f1f1f", "#6b6b6b", "#e6e6e6"
-plt.rcParams.update({"font.size": 10, "axes.edgecolor": MUTED, "axes.labelcolor": INK, "xtick.color": MUTED,
+plt.rcParams.update({"font.family": "serif", "font.serif": ["DejaVu Serif"], "mathtext.fontset": "dejavuserif",
+                     "font.size": 10, "axes.edgecolor": MUTED, "axes.labelcolor": INK, "xtick.color": MUTED,
                      "ytick.color": MUTED, "axes.spines.top": False, "axes.spines.right": False,
                      "axes.grid": True, "grid.color": GRID, "grid.linewidth": 0.8, "legend.frameon": False,
                      "figure.dpi": 130, "savefig.bbox": "tight"})
@@ -372,11 +373,156 @@ def e5(md):
     plt.close(fig)
 
 
+# ---------------------------------------------------------------------------------------------------------- E7
+def _t_row(d):
+    d = np.asarray(d, float)
+    return d.mean(), ci95(d)
+
+
+def _fmt(m, h):
+    return f"{m:+.3f} ± {h:.3f}"
+
+
+def e7(md):
+    """Temperature scaling vs CaGCN vs per-degree-bin temperature (docs/THEORY.md, section 5)."""
+    recs, bins, conf = [], [], []
+    for src in ("e1", "e4"):
+        path = _raw_path(f"e7_{src}")
+        if not path:
+            continue
+        for r in load(f"e7_{src}"):
+            g = r["graph"]
+            for c, v in r["cal"].items():
+                recs.append({"src": src, "graph": g, "h": r["h"], "model": r["model"], "seed": r["seed"], "beta": r["beta"],
+                             "cal": c, "acc": v["acc"], "ece": v["ece"], "nll": v["nll"], "conf": v["conf"]})
+                for b in v["per_bin"]:
+                    bins.append({"src": src, "graph": g, "model": r["model"], "seed": r["seed"], "beta": r["beta"], "cal": c, **b})
+                for row in v.get("conformal", []):
+                    conf.append({"graph": g, "model": r["model"], "seed": r["seed"], "beta": r["beta"], "cal": c,
+                                 "method": row["method"], "coverage": row["coverage"], "cov_bin0": row.get("cov_bin0"),
+                                 "worst": row["worst_bin_coverage"], "size": row["size"]})
+    df = pd.DataFrame(recs)
+    df["h"] = df["h"].fillna(-1.0)       # -1 marks real graphs (no homophily knob); NaN keys would be dropped by pivots
+    df.to_csv(os.path.join(RES, "e7_overall.csv"), index=False)
+    pd.DataFrame(bins).to_csv(os.path.join(RES, "e7_degree_bins.csv"), index=False)
+    md.append("\n## E7: temperature scaling vs CaGCN vs per-degree-bin temperature\n")
+    md.append("ECE on test nodes (15 equal-width bins). Δ = CaGCN − TS, paired by seed, mean ± 95% t-interval; negative = CaGCN better. "
+              "Accuracy is identical across calibrators in every run (checked below).\n")
+    ok = df.pivot_table(index=["src", "graph", "model", "seed", "beta"], columns="cal", values="acc")
+    md.append(f"Maximum accuracy difference between raw and CaGCN predictions over all runs: "
+              f"{(ok['raw'] - ok['cagcn']).abs().max():.1e}\n")
+    p = df.pivot_table(index=["src", "graph", "h", "model", "seed", "beta"], columns="cal", values="ece").reset_index()
+    rows = []
+    for (src, g, h, m, b), grp in p.groupby(["src", "graph", "h", "model", "beta"]):
+        if m == "mlp":
+            continue
+        d1, h1 = _t_row(grp["cagcn"] - grp["ts"])
+        d2, h2 = _t_row(grp["degts"] - grp["ts"])
+        rows.append({"src": src, "graph": g, "h": h, "model": m, "beta": b, "n": len(grp), "ece_raw": grp["raw"].mean(),
+                     "ece_ts": grp["ts"].mean(), "ece_cagcn": grp["cagcn"].mean(), "ece_degts": grp["degts"].mean(),
+                     "d_cagcn_ts": d1, "d_cagcn_ts_ci": h1, "d_degts_ts": d2, "d_degts_ts_ci": h2})
+    t = pd.DataFrame(rows)
+    t.to_csv(os.path.join(RES, "e7_summary.csv"), index=False)
+    sub = t[(t.src == "e1") & (t.h.isin([0.1, 0.3, 0.7]))]
+    if len(sub):
+        md.append(f"\n### Synthetic sweep (E1 logits, {int(sub.n.min())} seeds)\n")
+        md.append("| h | model | ECE raw | ECE TS | ECE CaGCN | ECE degree-TS | Δ CaGCN−TS | Δ degree-TS−TS |\n|---|---|---|---|---|---|---|---|")
+        for _, r in sub.sort_values(["h", "model"]).iterrows():
+            md.append(f"| {r.h} | {r.model} | {r.ece_raw:.3f} | {r.ece_ts:.3f} | {r.ece_cagcn:.3f} | {r.ece_degts:.3f} | "
+                      f"{_fmt(r.d_cagcn_ts, r.d_cagcn_ts_ci)} | {_fmt(r.d_degts_ts, r.d_degts_ts_ci)} |")
+        allh = t[(t.src == "e1")].groupby(["model"]).apply(lambda q: pd.Series({
+            "share_h_cagcn_better": (q.d_cagcn_ts < 0).mean(), "mean_d": q.d_cagcn_ts.mean()}), include_groups=False)
+        md.append("\nOver all 14 homophily values (descriptive): " + "; ".join(
+            f"{m}: CaGCN better at {v.share_h_cagcn_better * 100:.0f}% of h, mean Δ {v.mean_d:+.3f}" for m, v in allh.iterrows()) + "\n")
+    real = t[(t.src == "e4") & (t.beta == 0)]
+    if len(real):
+        md.append(f"\n### Real graphs (β = 0, random labelled nodes, {int(real.n.min())} seeds)\n")
+        md.append("| graph | model | ECE raw | ECE TS | ECE CaGCN | ECE degree-TS | Δ CaGCN−TS | Δ degree-TS−TS |\n|---|---|---|---|---|---|---|---|")
+        for _, r in real.sort_values(["graph", "model"]).iterrows():
+            md.append(f"| {r.graph} | {r.model} | {r.ece_raw:.3f} | {r.ece_ts:.3f} | {r.ece_cagcn:.3f} | {r.ece_degts:.3f} | "
+                      f"{_fmt(r.d_cagcn_ts, r.d_cagcn_ts_ci)} | {_fmt(r.d_degts_ts, r.d_degts_ts_ci)} |")
+        fig, ax = plt.subplots(figsize=(7.2, 3.4))
+        graphs = [g for g in ("Cora", "CiteSeer", "PubMed", "chameleon", "squirrel", "actor") if g in set(real.graph)]
+        for k, m in enumerate(("gcn", "sage", "gat")):
+            q = real[real.model == m].set_index("graph").reindex(graphs)
+            style = MODEL_STYLE[m]
+            ax.errorbar(np.arange(len(graphs)) + (k - 1) * 0.18, q.d_cagcn_ts, yerr=q.d_cagcn_ts_ci, fmt=style[1],
+                        color=style[0], capsize=3, label=style[2])
+        ax.axhline(0, color=MUTED, lw=1)
+        ax.set_xticks(range(len(graphs)), graphs)
+        ax.set_ylabel("ECE(CaGCN) − ECE(TS)")
+        ax.set_title("Per-node temperature versus one temperature (negative = CaGCN better)")
+        ax.legend(ncol=3, loc="best")
+        fig.savefig(os.path.join(FIG, "e7_cagcn_vs_ts.png"))
+        plt.close(fig)
+    cf = pd.DataFrame(conf)
+    if len(cf):
+        c1 = cf[cf.beta == 1.0].groupby(["graph", "model", "cal", "method", "seed"])[["coverage", "cov_bin0", "worst", "size"]].mean().reset_index()
+        c1 = c1.groupby(["graph", "model", "cal", "method"])[["coverage", "cov_bin0", "worst", "size"]].agg(["mean"]).droplevel(1, axis=1).reset_index()
+        c1.to_csv(os.path.join(RES, "e7_conformal.csv"), index=False)
+        md.append("\n### Conformal coverage after each calibrator (β = 1, hub-biased labels, target 0.90, APS)\n")
+        md.append("Coverage of the lowest-degree quintile (and overall), mean over seeds and 20 calibration resamples.\n")
+        md.append("| graph | model | calibrator | method | coverage | lowest-degree bin | worst bin |\n|---|---|---|---|---|---|---|")
+        for _, r in c1[c1.graph.isin(["squirrel", "chameleon"])].sort_values(["graph", "model", "method", "cal"]).iterrows():
+            md.append(f"| {r.graph} | {r.model} | {r.cal} | {r.method} | {r.coverage:.3f} | {r.cov_bin0:.3f} | {r.worst:.3f} |")
+
+# ---------------------------------------------------------------------------------------------------------- E6
+def e6(md):
+    """Hyperparameter tuning (docs/THEORY.md, section 6). Selection uses validation data only."""
+    raw = load("e6")
+    df = pd.DataFrame([{k: v for k, v in r.items() if k != "per_bin"} | {
+        "ece_ts_bin0": next(b["ece_ts"] for b in r["per_bin"] if b["bin"] == 0),
+        "ece_ts_bin4": next(b["ece_ts"] for b in r["per_bin"] if b["bin"] == 4)} for r in raw])
+    df = df.rename(columns={"drop": "dropout"})
+    df["conf_minus_acc"] = df["mean_conf_raw"] - df["acc"]
+    keys = ["h", "model", "seed"]
+    picked = {"default": df[(df.wd == 5e-4) & (df.dropout == 0.5)],
+              "tuned (val acc)": df.sort_values(["val_acc", "val_nll"], ascending=[False, True]).groupby(keys).head(1),
+              "tuned (val NLL)": df.sort_values("val_nll").groupby(keys).head(1)}
+    out = pd.concat([v.assign(selection=k) for k, v in picked.items()])
+    out.to_csv(os.path.join(RES, "e6_selected.csv"), index=False)
+    n_cfg = df.groupby(keys).size().min()
+    md.append("\n## E6: do the findings survive hyperparameter tuning?\n")
+    md.append(f"DC-CSBM, h ∈ {{0.1, 0.3, 0.7}}, {df.seed.nunique()} seeds, grid of weight decay × dropout "
+              f"({n_cfg} configurations per run). Selection uses validation data only. Mean over seeds; "
+              "Δ is tuned (val acc) minus default, paired by seed (3 seeds, so intervals are wide).\n")
+    md.append("| h | model | selection | test acc | confidence − acc | ECE (TS) | ECE (TS), lowest-deg bin | ECE (TS), highest-deg bin | Δ acc vs default |\n|---|---|---|---|---|---|---|---|---|")
+    base = picked["default"].set_index(keys)
+    for (h, m), _ in out.groupby(["h", "model"]):
+        for sel in picked:
+            q = out[(out.h == h) & (out.model == m) & (out.selection == sel)].set_index(keys).sort_index()
+            dacc = _paired(q.acc.values, base.loc[q.index].acc.values) if sel != "default" else (np.nan, np.nan)
+            md.append(f"| {h} | {m} | {sel} | {q.acc.mean():.3f} | {q.conf_minus_acc.mean():+.3f} | {q.ece_ts.mean():.3f} | "
+                      f"{q.ece_ts_bin0.mean():.3f} | {q.ece_ts_bin4.mean():.3f} | "
+                      f"{'' if sel == 'default' else _fmt(*dacc)} |")
+    t = out[out.selection == "tuned (val acc)"]
+    d = picked["default"]
+    md.append("\n### Pre-registered predictions\n")
+    for h in (0.1, 0.3):
+        q = t[(t.model == "gcn") & (t.h == h)].conf_minus_acc
+        md.append(f"1. GCN, h = {h}: tuned confidence − accuracy = {q.mean():+.3f} (per seed {', '.join(f'{x:+.3f}' for x in q)}).")
+    for m in ("mlp", "gcn", "sage", "gat"):
+        a = t[(t.model == m) & (t.h == 0.1)].set_index("seed").acc
+        b = d[(d.model == m) & (d.h == 0.1)].set_index("seed").acc
+        md.append(f"2. {m}, h = 0.1: accuracy gain from tuning = {(a - b).mean():+.3f} (max over seeds {(a - b).max():+.3f}).")
+    for h in (0.1, 0.3, 0.7):
+        for lab, src in (("default", d), ("tuned", t)):
+            g = src[(src.model == "gcn") & (src.h == h)].set_index("seed").acc
+            mm = src[(src.model == "mlp") & (src.h == h)].set_index("seed").acc
+            md.append(f"3. h = {h}, {lab}: GCN − MLP accuracy = {(g - mm).mean():+.3f}.")
+    q = t[(t.model == "gcn") & (t.h == 0.7)]
+    md.append(f"4. GCN, h = 0.7, tuned: ECE (TS) lowest-degree bin {q.ece_ts_bin0.mean():.3f} vs highest-degree bin {q.ece_ts_bin4.mean():.3f}.")
+    sel = df.groupby(keys).apply(lambda g: pd.Series({"best_wd": g.loc[g.val_acc.idxmax()].wd, "best_drop": g.loc[g.val_acc.idxmax()].dropout}),
+                                 include_groups=False).reset_index()
+    md.append("\nChosen configurations (val acc), count over runs: " + "; ".join(
+        f"wd {w:g} / dropout {dr:g}: {c}" for (w, dr), c in sel.groupby(["best_wd", "best_drop"]).size().items()) + "\n")
+
+
 def main():
     os.makedirs(FIG, exist_ok=True)
     md = ["# Auto-generated result tables\n\nGenerated by `experiments/analyze.py` from `results/raw/*.jsonl`. "
           "Bins are degree quintiles over all nodes (bin 0 = lowest degree).\n"]
-    for name, fn in (("e1", e1), ("e3", e3), ("e4", e4), ("e5", e5)):
+    for name, fn in (("e1", e1), ("e3", e3), ("e4", e4), ("e5", e5), ("e7_e1", e7), ("e6", e6)):
         if _raw_path(name):
             fn(md)
     with open(os.path.join(RES, "summary.md"), "w") as f:
