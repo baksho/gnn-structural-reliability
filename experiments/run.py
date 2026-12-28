@@ -33,6 +33,7 @@ RAW = os.path.join(ROOT, "results", "raw")
 CSBM = dict(n=3000, num_classes=5, avg_degree=10.0, degree_tail=2.5, feature_dim=32, feature_snr=1.5)
 H_GRID = [0.0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0]
 ALPHA = 0.1
+DEG_GROUPS = [(0, 3), (4, 7), (8, 15), (16, 31), (32, 10**6)]
 
 
 def jobs_for(exp: str, quick: bool):
@@ -46,15 +47,20 @@ def jobs_for(exp: str, quick: bool):
         for b, m, s in itertools.product([0.0, 1.0, 2.0], MODELS, seeds):
             yield {"exp": "e3", "graph": "csbm_h0.7", "h": 0.7, "model": m, "seed": s, "beta": b}
     elif exp == "e4":
-        names = ["Cora"] if quick else ["Cora", "CiteSeer", "PubMed", "chameleon"]
+        names = ["Cora"] if quick else ["Cora", "CiteSeer", "PubMed", "chameleon", "squirrel", "actor"]
         for d, b, m, s in itertools.product(names, [0.0, 1.0], MODELS, seeds):
             yield {"exp": "e4", "graph": d, "model": m, "seed": s, "beta": b}
+    elif exp == "e5":   # depth test for P4 (docs/THEORY.md, section 3); pre-registered
+        n_seeds = range(2) if quick else range(20)
+        hs = [0.15] if quick else [0.10, 0.15, 0.70]
+        for h, (m, L), s in itertools.product(hs, [("mlp", 2), ("gcn", 1), ("gcn", 2), ("gcn", 3)], n_seeds):
+            yield {"exp": "e5", "graph": f"csbm_h{h}", "h": h, "model": m, "layers": L, "seed": s, "beta": 0.0}
     else:
         raise ValueError(exp)
 
 
 def key(job):
-    return (job["exp"], job["graph"], job["model"], job["seed"], job["beta"])
+    return (job["exp"], job["graph"], job["model"], job["seed"], job["beta"], job.get("layers", 2))
 
 
 _GRAPH_CACHE: dict = {}
@@ -75,22 +81,31 @@ def run_job(job):
     t0 = time.time()
     data = get_graph(job)
     split = degree_biased_split(data.deg, beta=job["beta"], seed=job["seed"])
-    _, logits, info = train_node_classifier(data, split.train, split.val, job["model"], seed=job["seed"])
+    layers = job.get("layers", 2)
+    _, logits, info = train_node_classifier(data, split.train, split.val, job["model"], seed=job["seed"],
+                                            num_layers=layers)
     overall, per_bin = point_metrics(data, split, logits)
     # keep logits + split so every conformal/calibration analysis can be redone without retraining
     ldir = os.path.join(ROOT, "results", "logits", job["exp"])
     os.makedirs(ldir, exist_ok=True)
     torch.save({"logits": logits.half(), "train": split.train, "val": split.val, "calib": split.calib,
-                "test": split.test}, os.path.join(ldir, "{graph}_{model}_s{seed}_b{beta}.pt".format(**job)))
-    conf = conformal_suite(data, split, logits, alpha=ALPHA, seed=job["seed"],
+                "test": split.test}, os.path.join(ldir, "{graph}_{model}_L{layers}_s{seed}_b{beta}.pt".format(**{"layers": layers, **job})))
+    conf = [] if job["exp"] == "e5" else conformal_suite(data, split, logits, alpha=ALPHA, seed=job["seed"],
                            methods=("standard", "daps") if job["exp"] == "e1" else METHODS,
                            n_resamples=20, beta=job["beta"])
+    extra = {}
+    if job["exp"] == "e5":   # exploratory: accuracy by fixed degree groups (not pre-registered)
+        te, pred = split.test, logits.argmax(1)
+        extra["deg_groups"] = [{"lo": lo, "hi": hi, "n": int(m.sum()),
+                                "acc": ((pred[te] == data.y[te])[m].float().mean().item() if m.any() else None)}
+                               for lo, hi in DEG_GROUPS
+                               for m in [(data.deg[te] >= lo) & (data.deg[te] <= hi)]]
     graph_stats = {"edge_hom": edge_homophily(data.edge_index, data.y),
                    "adj_hom": adjusted_homophily(data.edge_index, data.y, data.num_nodes),
                    "n_nodes": data.num_nodes, "n_edges": data.edge_index.size(1) // 2,
                    "calib_mean_deg": data.deg[split.calib].float().mean().item(),
                    "test_mean_deg": data.deg[split.test].float().mean().item()}
-    return {**job, **graph_stats, **overall, **info, "per_bin": per_bin, "conformal": conf,
+    return {**job, **extra, **graph_stats, **overall, **info, "per_bin": per_bin, "conformal": conf,
             "seconds": time.time() - t0}
 
 
@@ -101,7 +116,7 @@ def main():
     ap.add_argument("--quick", action="store_true")
     args = ap.parse_args()
     os.makedirs(RAW, exist_ok=True)
-    exps = ["e1", "e3", "e4"] if args.exp == "all" else [args.exp]
+    exps = ["e1", "e3", "e4", "e5"] if args.exp == "all" else [args.exp]
     for exp in exps:
         path = os.path.join(RAW, f"{exp}{'_quick' if args.quick else ''}.jsonl")
         done = set()
@@ -120,7 +135,7 @@ def main():
             for i, row in enumerate(pool.imap_unordered(run_job, todo), 1):
                 f.write(json.dumps(row) + "\n")
                 f.flush()
-                print(f"[{exp}] {i}/{len(todo)} {row['graph']} {row['model']} s{row['seed']} "
+                print(f"[{exp}] {i}/{len(todo)} {row['graph']} {row['model']}{row.get('layers', '')} s{row['seed']} "
                       f"b{row['beta']} acc={row['acc']:.3f} ({row['seconds']:.0f}s)", flush=True)
 
 

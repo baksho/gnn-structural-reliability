@@ -278,11 +278,105 @@ def e4(md):
     plt.close(fig)
 
 
+# ------------------------------------------------------------------ E5
+def _paired(a, b):
+    """mean and 95% half-width of the paired difference a - b (aligned by seed)."""
+    d = np.asarray(a, float) - np.asarray(b, float)
+    return d.mean(), ci95(d)
+
+
+def e5(md):
+    """Depth test for P4. The decision rule is fixed in docs/THEORY.md, section 3."""
+    rows = []
+    for r in load("e5"):
+        pb = sorted(r["per_bin"], key=lambda b: b["bin"])
+        lo, hi = pb[0], pb[-1]
+        rows.append({"h": r["h"], "model": r["model"], "layers": r.get("layers", 2), "seed": r["seed"],
+                     "acc": r["acc"], "acc_low": lo["acc"], "acc_high": hi["acc"], "deg_low": lo["mean_deg"],
+                     "deg_high": hi["mean_deg"], "delta": hi["acc"] - lo["acc"]})
+    df = pd.DataFrame(rows)
+    df.to_csv(os.path.join(RES, "e5_per_seed.csv"), index=False)
+    tab = agg(df, ["h", "model", "layers"], ["acc", "acc_low", "acc_high", "delta"])
+    tab.to_csv(os.path.join(RES, "e5_depth.csv"), index=False)
+
+    def get(h, model, L):
+        return df[(df.h == h) & (df.model == model) & (df.layers == L)].sort_values("seed")
+
+    out = tab.copy()
+    out["model"] = out.model.str.upper() + out.layers.map(lambda L: f" (L={L})")
+    show = out[["h", "model", "n_seeds", "acc", "acc_low", "acc_high", "delta", "delta_ci"]]
+    md.append("## E5: does depth erase the low-degree advantage? (P4 follow-up)\n\n"
+              "DC-CSBM, 20 seeds, paired across depth. `delta` = accuracy of the highest minus the lowest "
+              "degree quintile; ± is the 95% t-interval over seeds. Pre-registered in `docs/THEORY.md` §3.\n\n"
+              + show.round(3).to_markdown(index=False) + "\n")
+
+    checks = []
+    for h in (0.10, 0.15):
+        d1, d2, d3 = (get(h, "gcn", L).delta.values for L in (1, 2, 3))
+        m1, c1 = d1.mean(), ci95(d1)
+        m12, c12 = _paired(d1, d2)
+        m32, c32 = _paired(d3, d2)
+        checks.append((f"1. h={h}: Δ_1 < 0, interval excludes 0", m1 + c1 < 0, f"Δ_1 = {m1:+.3f} ± {c1:.3f}"))
+        checks.append((f"2. h={h}: Δ_1 < Δ_2 (paired)", m12 + c12 < 0, f"Δ_1−Δ_2 = {m12:+.3f} ± {c12:.3f}"))
+        checks.append((f"5. h={h} (secondary): Δ_3 ≥ Δ_2", m32 - c32 >= 0 or m32 >= 0,
+                       f"Δ_3−Δ_2 = {m32:+.3f} ± {c32:.3f}"))
+    for L in (1, 2, 3):
+        d = get(0.70, "gcn", L).delta.values
+        checks.append((f"3. h=0.70 (control): Δ_{L} > 0", d.mean() - ci95(d) > 0, f"Δ_{L} = {d.mean():+.3f} ± {ci95(d):.3f}"))
+    for h in (0.10, 0.15, 0.70):
+        d = get(h, "mlp", 2).delta.values
+        checks.append((f"4. h={h}: MLP interval includes 0", abs(d.mean()) <= ci95(d), f"Δ = {d.mean():+.3f} ± {ci95(d):.3f}"))
+    chk = pd.DataFrame([{"prediction": a, "outcome": "holds" if ok else "does not hold", "estimate": e}
+                        for a, ok, e in checks])
+    md.append("### E5: pre-registered predictions\n\n" + chk.to_markdown(index=False) + "\n")
+
+    # exploratory (chosen after seeing the table above, not pre-registered): accuracy by degree group
+    grp = []
+    for r in load("e5"):
+        for g in r.get("deg_groups", []):
+            if g["n"] > 0:
+                grp.append({"h": r["h"], "model": r["model"], "layers": r.get("layers", 2), "seed": r["seed"],
+                            "group": f"{g['lo']}-{g['hi']}" if g["hi"] < 10**5 else f">={g['lo']}",
+                            "lo": g["lo"], "acc": g["acc"], "n": g["n"]})
+    if grp:
+        gd = pd.DataFrame(grp)
+        t = agg(gd, ["h", "model", "layers", "lo", "group"], ["acc"])
+        t["n_test_nodes_total"] = gd.groupby(["h", "model", "layers", "lo", "group"]).n.sum().values
+        t = t[(t.h.isin((0.10, 0.15))) & (t.model == "gcn")].sort_values(["h", "layers", "lo"])
+        t["vs chance (0.20)"] = np.where(t.acc - t.acc_ci > 0.2, "above",
+                                         np.where(t.acc + t.acc_ci < 0.2, "below", "n.s."))
+        t.drop(columns=["lo", "model"]).to_csv(os.path.join(RES, "e5_by_degree_group.csv"), index=False)
+        md.append("### E5 (exploratory, post hoc): GCN accuracy by degree group near h*\n\n"
+                  "Chosen after seeing the table above, so treat it as a lead, not a test. Chance = 0.20 (5 balanced "
+                  "classes). The one-layer theory has κ(h, d) change sign at d = 16 for h = 0.15 "
+                  "(h = 0.10: d = 8).\n\n"
+                  + t[["h", "layers", "group", "n_test_nodes_total", "acc", "acc_ci", "vs chance (0.20)"]]
+                  .round(3).to_markdown(index=False) + "\n")
+
+    # figure: degree effect vs depth
+    fig, axes = plt.subplots(1, 3, figsize=(10, 3.4), sharey=True)
+    for ax, h in zip(axes, (0.10, 0.15, 0.70)):
+        t = tab[(tab.h == h) & (tab.model == "gcn")].sort_values("layers")
+        errline(ax, t.layers.values, t.delta.values, t.delta_ci.values, MODEL_STYLE["gcn"], label=False)
+        m = tab[(tab.h == h) & (tab.model == "mlp")].iloc[0]
+        ax.axhspan(m.delta - m.delta_ci, m.delta + m.delta_ci, color=MODEL_STYLE["mlp"][0], alpha=0.15, lw=0)
+        ax.axhline(m.delta, color=MODEL_STYLE["mlp"][0], lw=1.5, ls="--")
+        ax.axhline(0, color=MUTED, lw=1)
+        ax.set(title=f"h = {h}", xlabel="GCN layers", xticks=[1, 2, 3])
+    axes[0].set_ylabel("accuracy: top − bottom degree quintile")
+    axes[0].plot([], [], color=MODEL_STYLE["mlp"][0], ls="--", label="MLP (no graph)")
+    axes[0].legend(fontsize=8, loc="best")
+    fig.suptitle("E5. Degree effect vs depth (negative = low-degree nodes more accurate); mean ± 95% CI, 20 seeds",
+                 fontsize=10, y=1.03)
+    fig.savefig(os.path.join(FIG, "e5_depth.png"))
+    plt.close(fig)
+
+
 def main():
     os.makedirs(FIG, exist_ok=True)
     md = ["# Auto-generated result tables\n\nGenerated by `experiments/analyze.py` from `results/raw/*.jsonl`. "
           "Bins are degree quintiles over all nodes (bin 0 = lowest degree).\n"]
-    for name, fn in (("e1", e1), ("e3", e3), ("e4", e4)):
+    for name, fn in (("e1", e1), ("e3", e3), ("e4", e4), ("e5", e5)):
         if _raw_path(name):
             fn(md)
     with open(os.path.join(RES, "summary.md"), "w") as f:
