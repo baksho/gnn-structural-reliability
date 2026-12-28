@@ -56,3 +56,15 @@ def test_biased_resample_keeps_pool_and_bias():
     assert deg[cal].float().mean() > 1.3 * deg[te].float().mean()
     cal0, _ = resample_calib_test(pool, 0.3, g, deg, beta=0.0)
     assert abs(deg[cal0].float().mean() - deg.float().mean()) < 0.1 * deg.float().mean()
+
+
+def test_dedup_merges_identical_feature_label_pairs_and_remaps_edges():
+    from gnnrel.data.real import _dedup
+    x = torch.tensor([[1., 0.], [1., 0.], [0., 1.], [1., 0.]])
+    y = torch.tensor([0, 0, 1, 1])                      # node 3 has x == node 0 but another label
+    ei = torch.tensor([[1, 2, 3], [2, 3, 0]])
+    x2, y2, ei2, removed = _dedup(x, y, ei)
+    assert removed == 1 and x2.size(0) == 3
+    # node 1 is merged into node 0; the others keep their relative order (0, 2, 3 -> 0, 1, 2)
+    assert ei2.tolist() == [[0, 1, 2], [1, 2, 0]]
+    assert y2.tolist() == [0, 1, 1]

@@ -1,11 +1,13 @@
 """Loaders for public benchmarks. PyG is used *only* for downloading/parsing.
 
-Chameleon caveat: Platonov et al. (ICLR 2023, "A critical look at the evaluation
+Heterophilous graphs: Platonov et al. (ICLR 2023, "A critical look at the evaluation
 of GNNs under heterophily") showed the standard chameleon/squirrel graphs contain
-many near-duplicate nodes that leak across splits. We keep chameleon as the only
-heterophilous real graph reachable from our build environment, but deduplicate
-nodes with identical feature vectors *and* label (keeping the first) and report
-results on it as indicative only.
+many duplicate nodes that leak across splits, and released filtered versions plus
+new benchmarks (Roman-empire, Amazon-ratings, ...). Those files could not be
+downloaded from our build environment (HTTP 403), so we deduplicate chameleon and
+squirrel ourselves: nodes with identical feature vectors *and* label are merged
+into the first one. This approximates, but is not, their filtered version. Actor
+(film co-occurrence) has no such duplication problem and is used as distributed.
 """
 from __future__ import annotations
 
@@ -17,7 +19,8 @@ from ..graph_ops import to_undirected
 from .csbm import GraphData
 
 DATA_ROOT = os.environ.get("GNNREL_DATA", os.path.join(os.path.dirname(__file__), "../../../data"))
-REAL_DATASETS = ("Cora", "CiteSeer", "PubMed", "chameleon")
+REAL_DATASETS = ("Cora", "CiteSeer", "PubMed", "chameleon", "squirrel", "actor")
+HETEROPHILOUS = ("chameleon", "squirrel", "actor")
 
 
 def _dedup(x: torch.Tensor, y: torch.Tensor, edge_index: torch.Tensor):
@@ -42,17 +45,21 @@ def load_real(name: str, root: str | None = None) -> GraphData:
         from torch_geometric.datasets import Planetoid
         d = Planetoid(root, name)[0]
         x, y, ei = d.x, d.y, d.edge_index
-    elif name == "chameleon":
+    elif name in ("chameleon", "squirrel"):
         from torch_geometric.datasets import WikipediaNetwork
-        d = WikipediaNetwork(root, "chameleon", geom_gcn_preprocess=True)[0]
+        d = WikipediaNetwork(root, name, geom_gcn_preprocess=True)[0]
         x, y, ei = d.x, d.y, d.edge_index
         x, y, ei, removed = _dedup(x, y, ei)
-        print(f"[chameleon] removed {removed} duplicate nodes")
+        print(f"[{name}] removed {removed} duplicate nodes")
+    elif name == "actor":
+        from torch_geometric.datasets import Actor
+        d = Actor(os.path.join(root, "actor"))[0]
+        x, y, ei = d.x, d.y, d.edge_index
     else:
         raise ValueError(f"unknown dataset {name}; choose from {REAL_DATASETS}")
     n = x.size(0)
     ei = to_undirected(ei, n)
-    x = x / x.sum(1, keepdim=True).clamp(min=1) if name != "chameleon" else x
+    x = x / x.sum(1, keepdim=True).clamp(min=1) if name not in ("chameleon", "squirrel") else x
     x = x.float()
     if (x != 0).float().mean() < 0.2:      # bag-of-words: store sparse (same maths, much faster)
         x = x.to_sparse()
