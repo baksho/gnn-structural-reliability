@@ -5,8 +5,12 @@ test:
 	python -m pytest -q
 smoke:
 	python experiments/run.py --exp all --quick --workers 2
-experiments:          ## full grid, ~1.5 h on 2 CPU cores
+experiments:          ## full grid, a few hours on 2 CPU cores (E7 needs the logits saved by E1 and E4)
 	python experiments/run.py --exp all --workers 2
+	python experiments/tuning.py
+	python experiments/calibrators.py --src e1
+	python experiments/calibrators.py --src e4
+	python experiments/cagcn_sensitivity.py
 figures:
 	python experiments/analyze.py
 all: test experiments figures
