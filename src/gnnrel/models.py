@@ -115,33 +115,47 @@ class MLP(nn.Module):
 
 
 class GNN(nn.Module):
-    """Two-layer GNN: dropout -> conv -> ReLU -> dropout -> conv."""
+    """L-layer GNN: dropout -> [conv -> ReLU -> dropout] x (L-1) -> conv.
+
+    L = 2 (the default) is the configuration used throughout the repo. L = 1 and
+    L = 3 exist for the depth experiment (E5) and are supported for GCN and GraphSAGE.
+    """
 
     def __init__(self, kind: str, in_dim: int, hidden: int, out_dim: int, dropout: float = 0.5,
-                 heads: int = 8):
+                 heads: int = 8, num_layers: int = 2):
         super().__init__()
+        if num_layers < 1:
+            raise ValueError("num_layers must be >= 1")
+        if kind == "gat" and num_layers != 2:
+            raise ValueError("GAT is only implemented with 2 layers")
         self.p = dropout
+        dims = [in_dim] + [hidden] * (num_layers - 1) + [out_dim]
         if kind == "gcn":
-            self.c1, self.c2 = GCNConv(in_dim, hidden), GCNConv(hidden, out_dim)
+            convs = [GCNConv(a, b) for a, b in zip(dims[:-1], dims[1:])]
         elif kind == "sage":
-            self.c1, self.c2 = SAGEConv(in_dim, hidden), SAGEConv(hidden, out_dim)
+            convs = [SAGEConv(a, b) for a, b in zip(dims[:-1], dims[1:])]
         elif kind == "gat":
             assert hidden % heads == 0
-            self.c1 = GATConv(in_dim, hidden // heads, heads=heads, attn_dropout=dropout)
-            self.c2 = GATConv(hidden, out_dim, heads=1, attn_dropout=dropout)
+            convs = [GATConv(in_dim, hidden // heads, heads=heads, attn_dropout=dropout),
+                     GATConv(hidden, out_dim, heads=1, attn_dropout=dropout)]
         else:
             raise ValueError(kind)
+        self.convs = nn.ModuleList(convs)
 
     def forward(self, x: Tensor, edge_index: Tensor) -> Tensor:
         x = dropout(x, self.p, self.training)
-        x = F.dropout(F.relu(self.c1(x, edge_index)), self.p, self.training)
-        return self.c2(x, edge_index)
+        for conv in self.convs[:-1]:
+            x = F.dropout(F.relu(conv(x, edge_index)), self.p, self.training)
+        return self.convs[-1](x, edge_index)
 
 
 MODELS = ("mlp", "gcn", "sage", "gat")
 
 
-def build_model(kind: str, in_dim: int, out_dim: int, hidden: int = 64, dropout: float = 0.5) -> nn.Module:
+def build_model(kind: str, in_dim: int, out_dim: int, hidden: int = 64, dropout: float = 0.5,
+                num_layers: int = 2) -> nn.Module:
     if kind == "mlp":
+        if num_layers != 2:
+            raise ValueError("the MLP baseline is fixed at 2 layers")
         return MLP(in_dim, hidden, out_dim, dropout)
-    return GNN(kind, in_dim, hidden, out_dim, dropout)
+    return GNN(kind, in_dim, hidden, out_dim, dropout, num_layers=num_layers)
