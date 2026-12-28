@@ -18,16 +18,18 @@ Everything is implemented from first principles in PyTorch: GCN, GraphSAGE and G
 |---|---|---|
 | 1 | **A GCN's worst case is not maximal heterophily.** Accuracy bottoms out at h ≈ 0.10–0.15, as the first-order analysis predicts (h\* = 1/C − (C−1)/(C·d̄) ≈ 0.12), and recovers toward h = 0. | Minimum at h ∈ {0.10, 0.15} in 5/5 seeds; GCN 0.40 vs MLP 0.62 there |
 | 2 | **GraphSAGE's separate ego weight acts as a safety net.** It never falls meaningfully below the MLP (worst: 0.596 vs 0.615 at h = 0.2 = 1/C, as predicted) and *exploits* strong heterophily (0.73 at h = 0). | E1 |
-| 3 | **Calibration failure is structural, and fixable post hoc.** Raw GAT ECE peaks at 0.26 at intermediate homophily. 98% of synthetic runs are *under*-confident, the MLP included, so this comes from the training recipe, not specifically from GNNs. Temperature scaling brings mean ECE to 0.024–0.033. The heterophilous real graph (Chameleon) is the exception: models there are *over*-confident (T = 1.2–1.5). | E1, E4 |
+| 3 | **Calibration failure is structural, and fixable post hoc.** Raw GAT ECE peaks at 0.26 at intermediate homophily. 98% of synthetic runs are *under*-confident, the MLP included, so this comes from the training recipe, not specifically from GNNs. Temperature scaling brings mean ECE to 0.024–0.033. On the heterophilous real graphs the sign depends on the dataset: Chameleon and Squirrel are *over*-confident (mean fitted T = 1.13–1.54 and 1.19–1.57 across models), Actor is *under*-confident like the synthetic graphs (T = 0.78–0.88). | E1, E4 |
 | 4 | **Marginal coverage hides who is under-covered.** With a perfectly random split, standard conformal hits 0.90 overall, yet GNNs cover only 0.865–0.88 of low-degree nodes on the synthetic graph (MLP: 0.906). On real homophilous graphs GraphSAGE and GAT show the same gap (0.879–0.892); GCN does not. | E1, E4 |
 | 5 | **Hub-biased labels break marginal coverage, in either direction.** On the synthetic graph standard CP drops to 0.882–0.891 (β = 2). On PubMed it *over*-covers (GCN 0.921), wasting set size. Weighted conformal brings both back to ≈ 0.90 and gives 6% smaller sets on PubMed. | E3, E4 |
 | 6 | **Mondrian conformal by degree bin restores low-degree coverage.** Adding within-bin likelihood-ratio weights closes the remaining gap under bias (0.890–0.894 → 0.896–0.901). The price is larger sets for low-degree nodes: +4–12% on the synthetic graph, median +6% (up to +22%) on real graphs. | E3, E4 |
-| 7 | **DAPS (score diffusion) gives the smallest sets but systematically under-covers low-degree nodes:** 0.84–0.89 on every homophilous graph, with or without bias. | E3, E4 |
+| 7 | **DAPS (score diffusion) gives the smallest sets but systematically under-covers low-degree nodes:** 0.84–0.89 on every homophilous graph, with or without bias. On Squirrel it is worse (0.72–0.85); on Actor it does not under-cover for GCN and GAT. | E3, E4 |
+| 8 | **On heterophilous real graphs, hub-biased labels cost low-degree coverage, and Mondrian fixes it.** At β = 1, standard CP covers only 0.79–0.83 of the lowest-degree bin on Squirrel (GCN, GAT, GraphSAGE and the MLP) and 0.84–0.90 on Chameleon. Weighted CP alone recovers only part of it on Squirrel (0.85–0.87 for the three GNNs). Mondrian by degree gives 0.898–0.915 on both. **Actor shows no such failure** (standard CP 0.87–0.91). | E4 |
 
 The honest version of the story includes what *didn't* hold up:
 
-* **Prediction P4 holds only on one side.** On the homophilous side, low-degree nodes are clearly less accurate (GCN at h = 0.7: 0.907 vs 0.996 for the top bin). The predicted *reversal* near h\* is not significant (−0.024 ± 0.038).
-* **Finding 4 does not transfer to GCN on real citation graphs.** I don't have a tested explanation for that, so I offer none.
+* **Prediction P4: the first half is strong, the reversal is small, and my depth explanation is only partly supported.** On the homophilous side, low-degree nodes are clearly less accurate (GCN at h = 0.7: 0.907 vs 0.996 for the top bin). The reversal near h\* was not significant with 5 seeds (−0.024 ± 0.038). With 20 seeds (E5) it is, but it is small: the top-minus-bottom-quintile gap of a 2-layer GCN is −0.026 ± 0.020 at h = 0.10 and −0.029 ± 0.017 at h = 0.15. My pre-registered follow-up (docs/THEORY.md §3) said a second layer erases a 1-layer reversal. That held at h = 0.15 (Δ₁ − Δ₂ = −0.059 ± 0.021) but not at h = 0.10 (−0.006 ± 0.019). The secondary prediction (3 layers ≥ 2 layers) failed in both cases. 1- and 3-layer GCNs sit near chance (0.20–0.24), so I read the pattern as an odd/even-depth effect, not a clean depth law, and do not have a tested explanation. See the E5 section below.
+* **Finding 4 does not transfer to GCN on real citation graphs.** I don't have a tested explanation for that, so I offer none. On Squirrel the MLP also covers only 0.870 of the lowest-degree bin with a random split, so the low-degree gap there is not specific to graph models.
+* **The graph does not always help.** On Actor the MLP (0.348) beats GCN (0.298), as P2 predicts for edge homophily ≈ 0.2. On Chameleon and Squirrel GNNs beat the MLP by 0.11–0.17.
 * [docs/DESIGN.md](docs/DESIGN.md) records a wrong turn (a "failure" that was evaluation noise) and two bugs that only real data exposed.
 
 ## Pipeline
@@ -36,7 +38,7 @@ The honest version of the story includes what *didn't* hold up:
 flowchart LR
     subgraph DATA["1 · Data"]
         S["DC-CSBM generator<br/>knobs: homophily, degree tail, feature SNR"]
-        R["Real graphs<br/>Cora · CiteSeer · PubMed · Chameleon"]
+        R["Real graphs<br/>Cora · CiteSeer · PubMed ·<br/>Chameleon · Squirrel · Actor"]
     end
     SP["2 · Splits<br/>train / val / calib / test<br/>uniform or hub-biased: P ∝ (deg+1)^β"]
     M["3 · Models, written from scratch<br/>MLP · GCN · GraphSAGE · GAT"]
@@ -74,6 +76,12 @@ Each stage maps to one module in [`src/gnnrel/`](src/gnnrel): `data/` (1–2), `
 
 ![E4](figures/e4_real_low_degree_coverage.png)
 
+**E5: degree effect vs depth** (GCN with 1, 2, 3 layers; 20 seeds; Δ = accuracy of the top degree quintile minus the bottom one, negative = low-degree nodes better)
+
+![E5](figures/e5_depth.png)
+
+The pre-registered checks are in [results/summary.md](results/summary.md). The per-degree-group table there is **exploratory** (chosen after seeing the quintile result): at h = 0.15 a 1-layer GCN is above chance (0.20) for nodes of degree below 16 (0.31 for degree 0–3, falling to 0.21 for 8–15) and at or below chance for degree 16 and above, which is where the first-order analysis puts the sign change of the aggregation weight. It is a lead for a follow-up, not a result.
+
 All result tables, including every method, model and dataset, are generated into [results/summary.md](results/summary.md).
 
 ## Theory predictions vs. results
@@ -85,7 +93,8 @@ Written before the full grid was run ([docs/THEORY.md](docs/THEORY.md)):
 | **P1** GCN accuracy minimum at h\* ≈ 0.12, not at h = 0 | **AGREED:** argmin ∈ {0.10, 0.15} in all seeds; accuracy recovers to 0.45 at h = 0 |
 | **P2** GCN beats MLP only for h ≳ 0.39; never on the heterophilous side | **AGREED:** crossover between h = 0.3 (0.525 vs 0.615) and h = 0.4 (0.677 vs 0.615); GCN < MLP for all h ≤ 0.3 |
 | **P3** GraphSAGE ≈ MLP at worst, minimum at h = 1/C = 0.2, exploits heterophily | **AGREED:** minimum at 0.2 (0.596; MLP 0.615); 0.730 at h = 0 |
-| **P4** low-degree nodes least accurate when homophilous, *most* accurate near h\* | **PARTLY AGREED:** first half confirmed strongly; reversal not significant |
+| **P4** low-degree nodes least accurate when homophilous, *most* accurate near h\* | **PARTLY AGREED:** first half confirmed strongly. Reversal not significant with 5 seeds (E1), small but significant with 20 seeds (E5, 2-layer GCN, h = 0.10 and 0.15) |
+| **H-depth** (pre-registered after E1, [THEORY.md §3](docs/THEORY.md)): a second layer erases the 1-layer reversal | **MIXED:** AGREED at h = 0.15, not at h = 0.10; the secondary prediction (3 layers ≥ 2 layers) failed. Not supported as stated and not rejected |
 | Standard CP: marginal coverage holds under random splits, conditional coverage by degree does not | **AGREED:** see E1 |
 | Hub-biased labels break marginal coverage; weighted CP restores it; Mondrian restores per-bin coverage at a set-size cost | **AGREED:** see E3; on real graphs the direction of the break depends on the dataset (E4) |
 | DAPS inherits standard CP's weaknesses under bias | **AGREED:** see E3 and E4. It is also *worse* on low-degree nodes even without bias |
@@ -93,8 +102,8 @@ Written before the full grid was run ([docs/THEORY.md](docs/THEORY.md)):
 ## Setup at a glance
 
 * **Synthetic graphs:** degree-corrected contextual SBM ([`csbm.py`](src/gnnrel/data/csbm.py)). 3,000 nodes, 5 classes, Pareto(2.5) degree propensities, Gaussian features with SNR 1.5 (MLP ≈ 62% accuracy). Homophily is swept from 0 to 1. Graph sample, split and initialisation all vary with the seed.
-* **Real graphs:** Cora, CiteSeer and PubMed (homophilous), plus Chameleon (heterophilous). Chameleon has known near-duplicate nodes (Platonov et al., 2023); I remove exact feature+label duplicates (303 nodes), which is less strict than their filtered version, so Chameleon results are indicative only.
-* **Models:** 2-layer MLP, GCN, GraphSAGE (mean) and GAT (8 heads), all with one fixed standard configuration (64 hidden, dropout 0.5, Adam lr 0.01, weight decay 5e-4, early stopping on validation NLL). Tuning per model is out of scope on purpose: the audit measures default behaviour.
+* **Real graphs:** Cora, CiteSeer and PubMed (homophilous), plus Chameleon, Squirrel and Actor (heterophilous, edge homophily 0.22–0.24). Chameleon and Squirrel have known duplicate nodes (Platonov et al., 2023); I remove exact feature+label duplicates (303 and 190 nodes), which is less strict than their filtered versions, so results on them are indicative only.
+* **Models:** 2-layer MLP, GCN, GraphSAGE (mean) and GAT (8 heads; 2 layers only). E5 also trains 1- and 3-layer GCNs. All use one fixed standard configuration (64 hidden, dropout 0.5, Adam lr 0.01, weight decay 5e-4, early stopping on validation NLL). Tuning per model is out of scope on purpose: the audit measures default behaviour.
 * **Splits:** 20% train / 10% validation / 20% calibration / 50% test. Hub-biased labelling draws the labelled nodes with P ∝ (deg+1)^β. For conformal evaluation the trained model is held fixed and the calibration set is re-drawn 20 times under the same rule. One draw per seed is too noisy for small groups; see [DESIGN.md](docs/DESIGN.md).
 * **Calibration:** top-label ECE with 15 bins, before and after temperature scaling fitted on validation nodes. At h ≥ 0.9 validation accuracy is ~100% and the fitted T collapses toward 0; that's degenerate but harmless.
 * **Conformal:** randomised APS scores, α = 0.1. Methods: standard split CP; DAPS (λ = 0.5); weighted CP with degree-bin likelihood ratios (coarse quintiles, and fine strata with ≥ 20 calibration nodes each); Mondrian by degree bin; Mondrian with within-bin weights. Degree bins are quantile bins over *all* nodes, so they are label-free. Tied degrees stay in one bin, which gives fewer than 5 bins on CiteSeer and PubMed.
@@ -108,20 +117,24 @@ Written before the full grid was run ([docs/THEORY.md](docs/THEORY.md)):
 | CiteSeer | 3,327 | 4,552 | 3,703 (bag of words) | 6 | 0.74 | 0.67 | Sen et al. 2008, via Yang et al. 2016 |
 | PubMed | 19,717 | 44,324 | 500 (TF-IDF) | 3 | 0.80 | 0.69 | Namata et al. 2012, via Yang et al. 2016 |
 | Chameleon | 1,974 (2,277 before deduplication) | 27,474 | 2,325 | 5 | 0.24 | 0.03 | Rozemberczki et al. 2021, 5-class version of Pei et al. 2020 |
+| Squirrel | 5,011 (5,201 before deduplication) | 182,894 | 2,089 | 5 | 0.23 | 0.00 | Rozemberczki et al. 2021, 5-class version of Pei et al. 2020 |
+| Actor | 7,600 | 26,659 | 932 (binary keywords) | 5 | 0.22 | 0.00 | Tang et al. 2009, graph from Pei et al. 2020 |
 
 * The statistics above are recomputed from the loaded data, after preprocessing.
-* All real graphs are downloaded through PyTorch Geometric: `Planetoid` for Cora, CiteSeer and PubMed, and `WikipediaNetwork(geom_gcn_preprocess=True)` for Chameleon. They are cached in `data/`, which is not committed.
-* Features are row-normalised for the citation graphs. Chameleon is used as distributed, minus 303 exact feature+label duplicates.
+* All real graphs are downloaded through PyTorch Geometric: `Planetoid` for Cora, CiteSeer and PubMed, and `WikipediaNetwork(geom_gcn_preprocess=True)` for Chameleon and Squirrel, and `Actor` for Actor. They are cached in `data/`, which is not committed.
+* Features are row-normalised for the citation graphs and Actor. Chameleon and Squirrel are used as distributed, minus 303 and 190 exact feature+label duplicates.
 * **The public Planetoid split (20 labels per class) is not used.** Every seed draws its own 20/10/20/50 split, either uniformly or hub-biased, because the audit needs a calibration set and control over how labels are selected.
-* Datasets I planned but could not download in the build environment: Amazon co-purchase, and the filtered heterophily benchmarks of Platonov et al. (2023)..
+* Datasets I planned but could not download in the build environment: Amazon co-purchase, and the benchmarks of Platonov et al. (2023) (Roman-empire, Amazon-ratings, Minesweeper), whose host returned HTTP 403. Squirrel and Actor were added instead; they come from the Geom-GCN files on GitHub. Texas, Wisconsin and Cornell download fine but have only 183–251 nodes, too few for per-degree-bin conformal analysis, so they are not used.
 
 ## Engineering
 
-* **32 tests** ([tests/](tests)):
+* **43 tests** ([tests/](tests)):
   * every layer is **numerically identical to PyTorch Geometric** with copied weights (GCN, SAGE, GAT with 1–4 heads, concat and mean), including graphs with isolated nodes;
   * the sparse-feature path equals the dense path in outputs and gradients;
   * the **statistical guarantees are checked empirically**: marginal coverage and its upper bound over 200 draws, Mondrian group-conditional coverage, weighted CP under a known covariate shift, and within-group re-weighting;
-  * temperature scaling recovers a known distortion; the CSBM homophily knob is accurate to ±0.03.
+  * temperature scaling recovers a known distortion; the CSBM homophily knob is accurate to ±0.03;
+  * the layer-count option is checked against hand-computed 1- and 2-layer GCNs, and by perturbing one node's feature to confirm that exactly the nodes within L hops change; unsupported depths raise an error instead of being ignored;
+  * the duplicate-node filter merges only nodes with identical features *and* label, and remaps edges correctly.
 * **Resumable experiment runner:** every job is appended to JSONL as it finishes, and logits are saved so analyses can be redone without retraining.
 * **CI** (GitHub Actions) runs the tests plus a pipeline smoke test.
 
@@ -132,7 +145,7 @@ pip install torch --index-url https://download.pytorch.org/whl/cpu   # or your C
 pip install -e ".[dev]"
 make test          # < 1 min
 make smoke         # tiny version of every experiment
-make experiments   # full grid: 560 training runs, ~2.5 h on 2 CPU cores
+make experiments   # full grid (E1, E3, E4, E5): ~1,000 training runs, a few hours on 2 CPU cores
 make figures       # results/*.csv, results/summary.md, figures/*.png
 ```
 
@@ -145,13 +158,13 @@ src/gnnrel/
   graph_ops.py      sparse propagation, GCN/mean normalisation, segment softmax, homophily measures
   models.py         GCNConv, SAGEConv, GATConv, MLP from first principles (dense or sparse input)
   data/csbm.py      degree-corrected contextual SBM
-  data/real.py      Planetoid + Chameleon loaders (with deduplication)
+  data/real.py      Planetoid, Chameleon, Squirrel and Actor loaders (with deduplication)
   data/splits.py    random / hub-biased splits, biased calibration re-draws
   train.py          full-batch training, early stopping on validation NLL
   calibration.py    ECE, temperature scaling, reliability curves
   conformal.py      APS/THR scores, split / Mondrian / weighted / DAPS conformal, degree bins & strata
   evaluate.py       one call → every reliability metric, overall and per degree bin
-experiments/run.py      experiment grid (E1 homophily sweep, E3 selection bias, E4 real graphs)
+experiments/run.py      experiment grid (E1 homophily sweep, E3 selection bias, E4 real graphs, E5 depth)
 experiments/analyze.py  tables + figures
 docs/THEORY.md          derivations and pre-registered predictions
 docs/DESIGN.md          why this project, self-critique, wrong turns, scope
@@ -160,10 +173,12 @@ docs/DESIGN.md          why this project, self-critique, wrong turns, scope
 ## Limitations
 
 * Transductive node classification only; no inductive or temporal settings and no link prediction.
-* One fixed hyperparameter configuration. Some findings, the under-confidence in particular, depend on the training recipe.
+* One fixed hyperparameter configuration. Some findings, the under-confidence in particular, depend on the training recipe. I have not tested how much tuning would change them.
+* Depth is varied only for GCN (E5). GAT is restricted to 2 layers, and the MLP has a fixed 2.
 * Weighted conformal assumes independent nodes; graph dependence violates that, so its validity is shown only empirically here.
 * The theory is a linear, single-layer, degree-homogeneous approximation. It predicts locations and signs, not exact accuracies.
-* The only heterophilous real graph reachable from the build environment was Chameleon (the Platonov et al. benchmarks were not downloadable). Chameleon results have wide confidence intervals.
+* The heterophilous real graphs are Chameleon, Squirrel and Actor, with my own deduplication; the filtered Platonov et al. benchmarks were not downloadable (HTTP 403). Results on them use 5 seeds, and Chameleon's intervals are wide.
+* The real-graph degree observations (E4 accuracy by degree quintile) are descriptive. On Chameleon, low-degree nodes are *more* accurate than high-degree ones for the GNNs (paired low − high: GCN +0.12 ± 0.06, GAT +0.20 ± 0.13, GraphSAGE +0.21 ± 0.05; MLP +0.04 ± 0.03), which is in the direction of the P4 reversal. It was not tested, and degree is confounded with page popularity there.
 
 ## References
 
@@ -200,7 +215,8 @@ All entries were checked against the publisher or proceedings page, arXiv, or DB
 * G. Namata, B. London, L. Getoor, B. Huang (2012). Query-driven active surveying for collective classification. *Workshop on Mining and Learning with Graphs (MLG 2012)*. [pdf](https://linqs.org/assets/resources/namata-mlg12.pdf) (PubMed)
 * Z. Yang, W. W. Cohen, R. Salakhutdinov (2016). Revisiting semi-supervised learning with graph embeddings (Planetoid). *ICML 2016*, PMLR 48:40–48. [arXiv:1603.08861](https://arxiv.org/abs/1603.08861) (the preprocessed versions distributed by PyG)
 * B. Rozemberczki, C. Allen, R. Sarkar (2021). Multi-scale attributed node embedding. *Journal of Complex Networks* 9(2). [doi:10.1093/comnet/cnab014](https://doi.org/10.1093/comnet/cnab014) (Chameleon)
-* H. Pei, B. Wei, K. C.-C. Chang, Y. Lei, B. Yang (2020). Geom-GCN: geometric graph convolutional networks. *ICLR 2020*. [arXiv:2002.05287](https://arxiv.org/abs/2002.05287) (5-class Chameleon preprocessing)
+* H. Pei, B. Wei, K. C.-C. Chang, Y. Lei, B. Yang (2020). Geom-GCN: geometric graph convolutional networks. *ICLR 2020*. [arXiv:2002.05287](https://arxiv.org/abs/2002.05287) (5-class Chameleon and Squirrel preprocessing, and the Actor graph)
+* J. Tang, J. Sun, C. Wang, Z. Yang (2009). Social influence analysis in large-scale networks. *KDD 2009*, pp. 807–816. [doi:10.1145/1557019.1557108](https://doi.org/10.1145/1557019.1557108) (source network of Actor)
 
 ## License
 

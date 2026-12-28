@@ -30,8 +30,9 @@ A Graph ML portfolio project for PhD and industry applications. Novelty was
    attributed to causes instead of to "dataset X is different".
 
 2. **"Synthetic results don't transfer."**
-   Every synthetic finding is repeated on Cora, CiteSeer, PubMed and Chameleon.
-   Chameleon is deduplicated and treated as indicative only (see `data/real.py`).
+   Every synthetic finding is repeated on Cora, CiteSeer, PubMed, Chameleon, Squirrel
+   and Actor. Chameleon and Squirrel are deduplicated and treated as indicative only (see
+   `data/real.py`). Not every finding transfers; the README says which ones do not.
 
 3. **"Plots without theory are just plots."**
    `docs/THEORY.md` derives where a GCN should fail and in which direction the

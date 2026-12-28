@@ -87,3 +87,42 @@ The selection mechanism depends on the node only through its degree, so
 within a *single* degree value calibration and test nodes are exchangeable.
 Within a degree *bin* this is only approximate, because deg still varies a
 little inside the bin. This is a known, stated approximation.
+
+## 3. Follow-up on P4: does depth erase the low-degree advantage?
+
+*Written before experiment E5 was implemented or run. E1 gave, for the 2-layer
+GCN, a degree effect (accuracy of the highest minus the lowest degree quintile)
+of −0.001 at h = 0.10 and −0.024 ± 0.038 at h = 0.15: the right sign for P4, but
+not distinguishable from zero with 5 seeds.*
+
+**Hypothesis (H-depth).** The one-layer analysis of section 1 says that near h*
+low-degree nodes keep a larger share of their own (class-informative) feature,
+so they should be the *most* accurate. With the same formulas, G(0.15, d) =
+0.66, 0.34 and 0.11 for d = 1, 4 and 10, and G(0.10, d) = 0.62 and 0.075 for
+d = 1 and 10: the signal-to-noise ratio falls with degree. A second layer breaks
+this. A degree-1 node's second hop passes through its single neighbour, which in a
+heavy-tailed graph is likely a hub whose neighbours are mostly of other classes at
+this h. We therefore expect the low-degree advantage to shrink as layers are added.
+
+**Design (E5).** DC-CSBM exactly as in E1, GCN with L ∈ {1, 2, 3} layers, h ∈
+{0.10, 0.15, 0.70}, 20 seeds. Graph, split and seed are shared across L within a
+seed, so differences are paired. An MLP with the same seeds is the null control
+(it never sees the graph, so its degree effect should be zero). The statistic is
+
+    Δ_L(h) = acc(highest-degree quintile) − acc(lowest-degree quintile), test nodes,
+
+summarised as a mean with a 95% t-interval over seeds.
+
+**Pre-registered predictions.**
+
+1. h ∈ {0.10, 0.15}: Δ_1 < 0 with a 95% interval that excludes 0, at both values of h.
+2. h ∈ {0.10, 0.15}: Δ_1 < Δ_2 (paired difference, 95% interval excluding 0).
+3. h = 0.70 (control): Δ_L > 0 for L = 1, 2, 3.
+4. MLP: the interval of Δ includes 0 at every h.
+5. Secondary, not part of the decision: Δ_3 ≥ Δ_2 at h ∈ {0.10, 0.15}.
+
+**Decision rule.** H-depth is supported if 1 and 2 both hold at both values of h.
+It is rejected if the interval of Δ_1 contains 0 or is positive at either value. In
+that case depth is not the explanation, and the next suspect is the degree-homogeneous
+assumption of section 1 (re-run with `degree_tail=None`). Results are reported in
+the README whichever way they fall.
