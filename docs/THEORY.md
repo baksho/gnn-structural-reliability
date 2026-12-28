@@ -25,6 +25,8 @@ by a number. The two tables below define every ID used anywhere in the repositor
 | **E9** | Are the labelled nodes of public benchmarks biased toward high degree? (descriptive, no prediction) | Public Planetoid splits of Cora, CiteSeer, PubMed; maximum-likelihood β̂ and class-stratified permutation test | [PRIOR_WORK.md](PRIOR_WORK.md), Task 2 note in RESULTS | [`selection_evidence.py`](../experiments/selection_evidence.py) | none | [md](../results/selection_evidence.md), [csv](../results/selection_evidence.csv) | none |
 | **E6+ / E6R** | Do the E6 findings survive 10 seeds and tuning on real graphs? | E6 grid with seeds 0-9 (DC-CSBM); Cora, CiteSeer, Chameleon, Squirrel × 4 models × 9 configurations (MLP, GCN, SAGE 5 seeds, GAT 3); conformal coverage under β' = 1 for every configuration | Part H | [`tuning.py`](../experiments/tuning.py), [`tuning_real.py`](../experiments/tuning_real.py), [`analyze_e6r.py`](../experiments/analyze_e6r.py) | [e6.jsonl.gz](../results/raw/e6.jsonl.gz), [e6r.jsonl.gz](../results/raw/e6r.jsonl.gz) | [e6_selected.csv](../results/e6_selected.csv), [e6r_tuning.md](../results/e6r_tuning.md), [e6r_selected.csv](../results/e6r_selected.csv) | none |
 | **E10** | Do the coverage findings hold when the model is trained inductively (train+validation subgraph only)? | MLP, GCN, SAGE × Cora, CiteSeer, Chameleon, Squirrel, DC-CSBM n = 3000 and n = 20000; 5 seeds; paired transductive control; calibration re-drawn at β' ∈ {0, 1, 2} | Part I | [`inductive.py`](../experiments/inductive.py), [`analyze_e10.py`](../experiments/analyze_e10.py) | [e10.jsonl.gz](../results/raw/e10.jsonl.gz) | [e10_inductive.md](../results/e10_inductive.md), [e10_inductive_cells.csv](../results/e10_inductive_cells.csv) | none |
+| **E11** | Do the selection findings hold on a larger real graph (ogbn-arxiv, 169k nodes)? | MLP, GCN, SAGE; transductive and inductive; β' ∈ {0, 1, 2}; 3 seeds; 200-epoch cap | Part J | [`arxiv.py`](../experiments/arxiv.py), [`analyze_e11.py`](../experiments/analyze_e11.py) | [e11_p0.jsonl.gz](../results/raw/e11_p0.jsonl.gz), [e11_p1.jsonl.gz](../results/raw/e11_p1.jsonl.gz) | [e11_arxiv.md](../results/e11_arxiv.md), [e11_arxiv_cells.csv](../results/e11_arxiv_cells.csv) | none |
+| **E12** | Is the official ogbn-arxiv time split hub-biased, and what do its coverage and degree bins look like? (descriptive) | β̂ of the labelled sets; GCN with CP calibrated on 2018 papers, tested on 2019+ | Part J | [`arxiv.py`](../experiments/arxiv.py) | [e12.json](../results/raw/e12.json) | [e11_arxiv.md](../results/e11_arxiv.md) | none |
 
 There is no E2: that number was never assigned to an experiment, so the numbering skips it (the per-degree analysis, which one might look for under it, is part of E1). The labels were kept as they are because they appear in file names, figures and results. The `e1_...`, `e3_...` file names are produced by [`analyze.py`](../experiments/analyze.py); every number in [RESULTS.md](RESULTS.md) can be regenerated with `make figures`. [`results/summary.md`](../results/summary.md) holds the full generated tables.
 
@@ -45,6 +47,7 @@ There is no E2: that number was never assigned to an experiment, so the numberin
 | **G-1 … G-4** | Sign of the coverage failure follows the accuracy–degree slope; marginal gap ≤ TV·R; effect nondecreasing in β'; Mondrian restores bin 0 | Part G | E8 |
 | **H-1 … H-8** | The E6 findings survive 10 seeds; real-graph tuning leaves GCN − MLP sign, ECE-by-degree sign and the coverage effect unchanged | Part H | E6+, E6R |
 | **I-1 … I-5** | The coverage findings hold in the inductive setting | Part I | E10 |
+| **J-1 … J-6** | The selection findings hold on ogbn-arxiv in both training settings | Part J | E11, E12 |
 
 Outcomes for every ID are in [RESULTS.md](RESULTS.md#predictions-versus-outcomes).
 
@@ -342,9 +345,9 @@ are new to the model, which is the "simultaneous inductive" setting in which DAP
 bins use full-graph degrees, as before. The same random split (β = 0) is also trained transductively with the identical
 configuration, so each inductive result has a paired transductive control. Calibration is then re-drawn under β' ∈ {0, 1, 2}
 (20 draws, model fixed). Graphs: Cora, CiteSeer, Chameleon, Squirrel, DC-CSBM at h = 0.7 with n = 3000, and the same
-generator with n = 20000 (a size check, since no larger real graph could be downloaded: ogbn-arxiv is on snap.stanford.edu and the
-Amazon and Coauthor graphs on github.com both returned HTTP 403 from the build environment, and I did not try to work
-around that). Models: MLP, GCN, GraphSAGE (GAT left out for cost); 5 seeds.
+generator with n = 20000 (a size check: when E10 was run, no larger real graph could be downloaded, because snap.stanford.edu and the Amazon
+and Coauthor graphs on github.com returned HTTP 403 from the build environment, and I did not try to work around that;
+the real larger graph, ogbn-arxiv, was added afterwards from a release supplied by the user, see Part J). Models: MLP, GCN, GraphSAGE (GAT left out for cost); 5 seeds.
 
 **Pre-registered predictions.**
 
@@ -359,3 +362,24 @@ around that). Models: MLP, GCN, GraphSAGE (GAT left out for cost); 5 seeds.
 
 **Decision rule.** Predictions that fail are reported as failures. The statement "not specific to transductive splits" is
 claimed only if I-1 to I-4 hold; I-5 is not part of the claim.
+
+## Part J. A larger real graph: ogbn-arxiv (E11, E12, J-1 to J-6)
+
+*Written before any ogbn-arxiv model was trained.* The OGB release (169,343 papers, 40 subject classes, 1,166,243 citations, 128-d skip-gram features, official time split: train up to 2017, validation 2018, test 2019 and later) could not be downloaded from the build environment, so the user supplied the unzipped release. The loader ([`load_ogbn_arxiv`](../src/gnnrel/data/real.py)) reads the CSV files directly, symmetrises the citations and removes duplicates (2,315,598 directed edge entries), and the release folder is located through the environment variable `GNNREL_ARXIV_DIR`. The graph is not committed.
+
+**E11 (selection on a larger real graph).** The Part I design, unchanged: random 20/10/20/50 split, MLP, GCN and GraphSAGE (GAT left out), transductive and inductive training with the default configuration, calibration re-drawn under β' ∈ {0, 1, 2} (20 draws), 3 seeds (the cost per run, not the statistics, sets this: so intervals use the t distribution with 2 degrees of freedom, and only large effects can be called significant).
+
+**E12 (a real labelling process, descriptive).** The official time split is a real, non-random labelling process: labelled papers are older. (a) For the training, validation and test papers of the time split, the maximum-likelihood exponent β̂ of P(labelled) ∝ (deg+1)^β against all papers, as in E9 (the age of a paper and its citation count are confounded, so a positive β̂ here is not evidence of hub-targeting). (b) A GCN trained on the time-split training papers, with standard and Mondrian CP calibrated on the 2018 validation papers and evaluated on the 2019-and-later test papers, with per-degree-bin coverage. This mixes temporal shift with degree, so it is reported as an illustration, not a test of Part G.
+
+**Pre-registered predictions (E11).**
+
+* **J-1.** Marginal coverage of standard CP at β' = 0 is within 0.90 ± 0.01 in every model × mode cell.
+* **J-2.** Sign rule: for cells with |Δc| > 0.02 whose gap at β' ∈ {1, 2} is significant, sign(gap) = −sign(Δc) (at least 90%). If no cell qualifies, the prediction is reported as untested.
+* **J-3.** The bin-0 coverage shortfall at β' = 1 is below 0.015 for every model and mode (the effect sizes of E8 and E10 were above that only on Squirrel).
+* **J-4.** Mondrian bin-0 coverage is within 0.02 of 0.90 at β' ≤ 2 in every cell (the lowest-degree bin holds thousands of calibration nodes here, so the small-sample failure seen on Chameleon should not occur).
+* **J-5.** The sign of Δc is the same in the transductive and inductive settings in at least 5 of 6 model × mode cells.
+* **J-6 (E12, no threshold).** The values of β̂ and the per-bin coverage under the time split are reported; none is predicted. I have no basis for a sign.
+
+**Decision rule.** As in Parts G to I: failures are reported as failures, and a null effect on the one large real graph is reported as such.
+
+**Protocol changes for ogbn-arxiv, fixed before any arxiv model was trained** (after timing: one epoch of the from-scratch GCN takes about 6 s on one CPU core, and the default cap of 500 epochs would take about 50 minutes per model). For E11 and E12 the cap is 200 epochs with patience 20 (validation-NLL early stopping and checkpoint selection as before); all other settings are the defaults. Weighted CP is omitted from E11 (standard and Mondrian only, which is all that J-1 to J-5 use). Training that stops at the cap is likely to be less converged than on the small graphs, so absolute accuracies are not comparable with published ogbn-arxiv numbers; the coverage statements do not depend on convergence, but the sign of Δc could.

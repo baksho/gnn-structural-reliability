@@ -169,6 +169,7 @@ make figures       # results/*.csv, results/summary.md, figures/*.png
 * The committed [`results/raw/*.jsonl.gz`](results/raw) let `make figures` reproduce every table and plot without retraining. Logits (`results/logits/`) and downloaded data (`data/`) are not committed; E7 and E7b need the logits, so re-run `make experiments` to regenerate them.
 * Runs are resumable: every job is appended to a JSONL file as it finishes, and an interrupted `make experiments` continues where it stopped.
 * Bit-for-bit reproducibility needs one CPU thread (`torch.set_num_threads(1)`, which the experiment scripts and tests set), because scatter-add is not deterministic across threads.
+* ogbn-arxiv (E11, E12) is not downloaded by the code: unzip the OGB release yourself and set `GNNREL_ARXIV_DIR` to the folder that holds `raw/` and `split/` (`python experiments/arxiv.py e11 --part 0 --parts 2`, then `e12`; each job takes 3 to 23 minutes on one CPU core). The dataset is not part of this repository.
 * Real-graph runs download data through PyTorch Geometric on first use. The Platonov et al. (2023) benchmarks were not reachable from the build environment (HTTP 403) and are not used.
 * Seeds: E1 5, E3 10, E4 10, E5 20, E6 3. A seed varies the graph sample (synthetic), the split and the initialisation together.
 * Full-grid runtime is several hours on 2 CPU cores; the E4 PubMed jobs dominate (GAT about 5 minutes per job).

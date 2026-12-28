@@ -53,8 +53,9 @@ def induced(data: GraphData, keep: torch.Tensor):
     return sub, new_id
 
 
-def run(graph, model, seed, cache):
+def run(graph, model, seed, cache, train_kw=None, methods=METHODS):
     torch.set_num_threads(1)
+    train_kw = train_kw or {}
     t0 = time.time()
     if cache.get("key") != (graph, seed if graph.startswith("csbm") else 0):
         cache["key"] = (graph, seed if graph.startswith("csbm") else 0)
@@ -64,19 +65,19 @@ def run(graph, model, seed, cache):
     rows = []
     for mode in ("transductive", "inductive"):
         if mode == "transductive":
-            _, logits, info = train_node_classifier(data, split.train, split.val, model, seed=seed)
+            _, logits, info = train_node_classifier(data, split.train, split.val, model, seed=seed, **train_kw)
         else:
             keep = torch.sort(torch.cat([split.train, split.val])).values
             sub, nid = induced(data, keep)
-            net, _, info = train_node_classifier(sub, nid[split.train], nid[split.val], model, seed=seed)
+            net, _, info = train_node_classifier(sub, nid[split.train], nid[split.val], model, seed=seed, **train_kw)
             with torch.no_grad():
                 logits = net(data.x, data.edge_index)
         overall, per_bin = point_metrics(data, split, logits)
         base = dict(graph=graph, model=model, seed=seed, mode=mode, acc=overall["acc"], ece_ts=overall["ece_ts"],
                     acc_bin0=per_bin[0]["acc"], acc_binlast=per_bin[-1]["acc"], best_epoch=info["best_epoch"])
         for beta in BETAS:
-            cs = conformal_suite(data, split, logits, methods=METHODS, n_resamples=20, seed=seed, beta=beta)
-            for meth in METHODS:
+            cs = conformal_suite(data, split, logits, methods=methods, n_resamples=20, seed=seed, beta=beta)
+            for meth in methods:
                 r = [x for x in cs if x["method"] == meth]
                 nb = max(int(k[7:]) for k in r[0] if k.startswith("cov_bin"))
                 row = dict(base, beta=beta, method=meth, coverage=sum(x["coverage"] for x in r) / len(r),

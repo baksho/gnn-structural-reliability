@@ -20,6 +20,7 @@ from .csbm import GraphData
 
 DATA_ROOT = os.environ.get("GNNREL_DATA", os.path.join(os.path.dirname(__file__), "../../../data"))
 REAL_DATASETS = ("Cora", "CiteSeer", "PubMed", "chameleon", "squirrel", "actor")
+ARXIV_DIR_ENV = "GNNREL_ARXIV_DIR"   # directory holding the unzipped ogbn-arxiv release (raw/, split/, mapping/)
 HETEROPHILOUS = ("chameleon", "squirrel", "actor")
 
 
@@ -39,7 +40,33 @@ def _dedup(x: torch.Tensor, y: torch.Tensor, edge_index: torch.Tensor):
     return x[keep], y[keep], ei, int((~keep).sum())
 
 
+def load_ogbn_arxiv(root: str | None = None):
+    """ogbn-arxiv (Hu et al., NeurIPS 2020) from the unzipped OGB release, read with pandas, no `ogb` package.
+
+    The official download host could not be reached from the build environment, so the release folder is supplied
+    by the user and located through `root` or the environment variable GNNREL_ARXIV_DIR. Citations are symmetrised
+    (the usual practice) and duplicate edges removed. Features are the 128-d skip-gram embeddings of the release.
+    Returns (GraphData, year, official_time_split) where the split is a dict of index tensors."""
+    import numpy as np
+    import pandas as pd
+    root = root or os.environ.get(ARXIV_DIR_ENV)
+    if not root or not os.path.isdir(os.path.join(root, "raw")):
+        raise FileNotFoundError(f"set {ARXIV_DIR_ENV} to the unzipped ogbn-arxiv folder (containing raw/ and split/)")
+    rd = lambda *p: pd.read_csv(os.path.join(root, *p), header=None).to_numpy()
+    x = torch.from_numpy(rd("raw", "node-feat.csv").astype(np.float32))
+    y = torch.from_numpy(rd("raw", "node-label.csv").reshape(-1).astype(np.int64))
+    year = torch.from_numpy(rd("raw", "node_year.csv").reshape(-1).astype(np.int64))
+    ei = torch.from_numpy(rd("raw", "edge.csv").T.astype(np.int64))
+    n = x.size(0)
+    assert int(open(os.path.join(root, "raw", "num-node-list.csv")).read().split()[0]) == n
+    ei = to_undirected(ei, n)
+    split = {k: torch.from_numpy(rd("split", "time", f"{k}.csv").reshape(-1).astype(np.int64)) for k in ("train", "valid", "test")}
+    return GraphData(x=x, y=y, edge_index=ei, num_classes=int(y.max()) + 1, name="ogbn-arxiv"), year, split
+
+
 def load_real(name: str, root: str | None = None) -> GraphData:
+    if name == "ogbn-arxiv":
+        return load_ogbn_arxiv()[0]
     root = root or DATA_ROOT
     if name in ("Cora", "CiteSeer", "PubMed"):
         from torch_geometric.datasets import Planetoid
