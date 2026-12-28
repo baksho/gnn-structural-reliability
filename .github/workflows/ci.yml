@@ -10,7 +10,8 @@ jobs:
           python-version: "3.11"
       - name: Install (CPU torch)
         run: |
-          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          # torch 2.16 no longer exposes torch.jit.script, which torch_geometric 2.8.1 calls at import; pin below it
+          pip install "torch<2.16" --index-url https://download.pytorch.org/whl/cpu
           pip install -e ".[dev]"
       - name: Unit + statistical tests
         run: python -m pytest -q
