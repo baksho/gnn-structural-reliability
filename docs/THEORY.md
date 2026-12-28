@@ -126,3 +126,144 @@ It is rejected if the interval of Δ_1 contains 0 or is positive at either value
 that case depth is not the explanation, and the next suspect is the degree-homogeneous
 assumption of section 1 (re-run with `degree_tail=None`). Results are reported in
 the README whichever way they fall.
+
+## 4. Why do 1- and 3-layer GCNs sit near chance while 2 layers do not? (post hoc mechanism test)
+
+This was formulated **after** seeing the E5 table, so it is a mechanism test, not a pre-registered prediction.
+The code and the criteria for support are in the docstring of `experiments/parity_diagnostic.py`.
+
+Idea. One propagation step multiplies the class signal of a degree-d node by kappa(h, d) from section 1,
+which for h < 1/C is positive at small d and negative at large d. After k steps the signal scales roughly like
+kappa^k, so odd k mixes signs across degrees (one linear read-out cannot fit both) and even k does not.
+
+Test. Replace the network by its propagation operator: logistic regression on A_hat^k X for k = 0..3 (20 seeds),
+accuracy by degree group, and the cosine between the class-centroid pattern of A_hat^k X and that of X per group.
+
+Result (results/e5_parity_diagnostic.md).
+* The linear read-out reproduces the trained 1-, 2- and 3-layer GCN accuracies of E5 to within 0.005 at
+  h = 0.10 (0.197 / 0.398 / 0.211 vs 0.196 / 0.394 / 0.206) and h = 0.15 (0.226 / 0.399 / 0.242 vs
+  0.226 / 0.400 / 0.238). So the near-chance accuracy at odd depth is a property of the propagation operator, not of
+  training, and not of the nonlinearity.
+* k = 1: the class-centroid cosine turns negative for high-degree nodes (h = 0.10: degree >= 8; h = 0.15: degree
+  >= 16, where it is -0.08 and -0.15, i.e. about zero to slightly negative). Accuracy for degree >= 32 is 0.15-0.18,
+  below chance. This agrees with the sign change of kappa.
+* k = 2: the cosine is positive in every degree group (0.73-0.97) and accuracy is about 0.37-0.47 in every group.
+* k = 3: accuracy for degree >= 32 is below chance (0.143 and 0.147), but the cosine is only clearly negative at
+  h = 0.10 (-0.11 and -0.06 for degree >= 16) and is positive (0.28, 0.04) at h = 0.15. So the sign flip supports
+  the k = 1 case; for k = 3 it explains the hubs only partly, and the shrinking signal (kappa^3) probably
+  contributes. I have not tested that.
+
+Limits. This is a linear read-out on the propagation operator, not a proof about the trained network; it shows that the
+operator alone is enough to reproduce the GCN numbers. It does not explain why Delta_3 < Delta_2 in the
+secondary prediction beyond the hub accuracy above.
+
+
+## 5. Is post-hoc calibration enough? Temperature scaling versus CaGCN (experiment E7)
+
+*Written before CaGCN was implemented or run. Reference values below come from the existing E1/E4 runs (5 seeds).*
+
+**Question.** Temperature scaling (TS) fits one scalar for all nodes. CaGCN (Wang, Liu, Shi, Yang, NeurIPS 2021) fits a
+per-node temperature from a small GCN that sees the base model's logits and the graph, trained on the validation nodes.
+If calibration error depends on a node's neighbourhood (degree, homophily), a per-node temperature should help where
+one global scalar cannot. We test this where TS leaves the most error: Chameleon and Squirrel (TS ECE 0.06 to 0.09),
+and on the E1 sweep, where TS already leaves 0.01 to 0.04.
+
+**Calibrators compared** (same base logits, same validation nodes, accuracy unchanged by construction):
+raw, TS, CaGCN, and *degree-TS* (one temperature per degree quintile, fitted on the validation nodes). Degree-TS is a
+control: if CaGCN beats TS but not degree-TS, its gain is explained by degree alone.
+
+**Implementation choices that the CaGCN paper does not fix** (documented in `src/gnnrel/cagcn.py`): the paper gives a
+2-layer GCN with 16 hidden units, a softplus temperature, loss L_nll + 0.5 L_cal (Eq. 8 to 10), and weight decay 5e-3,
+but states no learning rate, epoch count or dropout for CaGCN itself and says only that other settings follow Kipf and
+Welling. We use Kipf and Welling's: Adam, lr 0.01, 200 epochs, dropout 0.5 on the hidden layer, no early stopping (only
+validation nodes are labelled for it). L_nll is averaged over validation nodes; the paper's normaliser n in Eq. 9 is
+undefined and we take n = number of validation nodes. These are our reading, not the authors' settings.
+A confound to keep in mind: softplus(0) = 0.69, close to the TS optimum we measure on E1 (T about 0.70), so CaGCN
+starts near the answer on that benchmark.
+
+**Pre-registered predictions** (paired by seed and base model; ΔECE = ECE_CaGCN − ECE_TS on test nodes; 95% t-interval):
+
+1. Accuracy of the calibrated predictions is identical to the raw predictions (exact, every run).
+2. E1, GCN, h = 0.7: the interval of ΔECE includes 0 or lies above 0 (no gain: TS ECE is already 0.011).
+3. Squirrel, β = 0, each of GCN, SAGE, GAT: ΔECE < 0 with an interval excluding 0, for at least two of the three models.
+4. Squirrel, β = 1, standard split conformal (APS, α = 0.1) built on CaGCN probabilities: coverage of the lowest-degree
+   bin stays at or below 0.87 for each GNN. The reason is that coverage under hub-biased labelling is set by whether the
+   calibration nodes are exchangeable with the test nodes, not by which calibrator produced the scores.
+5. Secondary, descriptive only: CaGCN versus degree-TS.
+
+**Decision rule.** "Post-hoc calibration is enough" is supported only if 3 holds and 4 fails. If 3 fails, a per-node
+temperature does not buy anything over TS in this setting. If 4 holds, a better calibrator does not replace a
+group-conditional conformal method. All outcomes are reported.
+
+## 6. Do the findings survive hyperparameter tuning? (experiment E6)
+
+*Written before E6 was run.* All earlier experiments use one fixed configuration (hidden 64, dropout 0.5, weight decay
+5e-4, lr 0.01). A reader can fairly ask whether the under-confidence and the GNN-versus-MLP gaps are artefacts of that
+choice.
+
+**Design.** DC-CSBM as in E1, h ∈ {0.1, 0.3, 0.7}, seeds 0 to 2, models GCN, SAGE, GAT and MLP. Grid, identical for every
+model: weight decay ∈ {5e-5, 5e-4, 5e-3} × dropout ∈ {0.2, 0.5, 0.8}, hidden size 64 and lr 0.01 fixed (9 configurations,
+which include the default). For each (model, h, seed) the configuration with the highest **validation accuracy** is chosen
+(ties broken by lower validation NLL); test nodes are never used for selection. Validation nodes are also used for
+temperature scaling, as in every other experiment. Reported alongside: the default configuration and the configuration
+chosen by validation NLL.
+
+**Pre-registered predictions** (tuned versus default, paired over the 3 seeds; with 3 seeds intervals are wide, so
+statements use the sign and the size of the effect, and we say so):
+
+1. Under-confidence of the tuned GCN (mean confidence minus accuracy) is negative at h = 0.1 and h = 0.3.
+2. Tuning raises test accuracy by less than 0.03 for every model at h = 0.1 (the problem there is the propagation operator,
+   section 4, not regularisation).
+3. The sign of (GCN − MLP) accuracy at each h is the same for the tuned and the default configurations: negative at
+   h ∈ {0.1, 0.3}, positive at h = 0.7.
+4. At h = 0.7 the tuned GCN has higher temperature-scaled ECE in the lowest-degree quintile than in the highest.
+
+**Decision rule.** A finding "survives tuning" if its prediction holds. Any prediction that fails is reported as a
+limitation of the fixed-configuration results in the README.
+
+### Outcome of section 5 (E7)
+
+Real graphs use 10 seeds; the synthetic sweep reuses the 5 E1 base models. The real-graph extension from 5 to 10 seeds was planned
+before the results, but the first 5 seeds were analysed before the other 5 ran; where that matters it is stated.
+
+1. **Held.** Accuracy is identical for raw, TS, CaGCN and degree-TS in every run (maximum difference 0).
+2. **Held.** E1, GCN, h = 0.7: ΔECE = +0.009 ± 0.009 (CaGCN slightly worse; TS ECE 0.011).
+3. **Held with 10 seeds, failed with the first 5.** Squirrel, β = 0: GCN −0.016 ± 0.011, GAT −0.015 ± 0.009, GraphSAGE −0.004 ± 0.007
+   (two of three intervals exclude 0, narrowly). With the first 5 seeds the values were −0.022 ± 0.025, −0.024 ± 0.012 and
+   −0.001 ± 0.011, so only GAT qualified.
+4. **Held.** Squirrel, β = 1, standard CP on CaGCN probabilities, coverage of the lowest-degree bin: GAT 0.780, GCN 0.815,
+   GraphSAGE 0.805 (temperature scaling: 0.779, 0.813, 0.804). Mondrian by degree: 0.895, 0.900, 0.900.
+5. *Descriptive.* CaGCN versus degree-TS on Squirrel at β = 0: degree-TS gains −0.008 ± 0.008 (GAT), −0.002 ± 0.006 (GCN) and
+   −0.001 ± 0.007 (GraphSAGE) over TS, so CaGCN's gain on GCN and GAT is not explained by degree alone. On Chameleon the
+   intervals are too wide to say.
+
+**Decision.** "Post-hoc calibration is enough" requires 3 to hold and 4 to fail. 4 held, so it is **not supported**: a better
+calibrator moves ECE by about 0.015 on Squirrel and leaves coverage of the lowest-degree bin where it was.
+
+Not pre-registered, reported because they change the reading:
+
+* On Cora, CiteSeer and PubMed CaGCN is *worse* than TS by 0.011 to 0.021 ECE. None of 12 settings of learning rate (0.001, 0.01),
+  epochs (50, 200, 500) and dropout (0, 0.5) beats TS on Cora or CiteSeer, even picked on the test nodes (E7b,
+  `results/e7b_cagcn_sensitivity.md`). On Squirrel and Chameleon every one of the 12 beats TS (GCN base model, 5 seeds).
+* On Squirrel at β = 1 (hub-biased labels) CaGCN is *worse* than TS by +0.009 to +0.010 ECE for all three GNNs
+  (GCN and GraphSAGE intervals exclude 0).
+* A per-degree-bin temperature lifts standard-CP coverage of the lowest-degree bin on Squirrel at β = 1 to 0.855 to 0.883, from 0.78 to 0.81.
+  Mondrian still gives 0.90. I have no tested explanation; one candidate is that per-bin scaling changes the score distributions
+  the conformal quantile is computed on, but that is a guess.
+
+Limits: the CaGCN training details are my reading of the paper (see above), and the comparison does not reproduce the paper's
+claim of an improvement over TS on Cora, CiteSeer and PubMed. That may come from my choices or from the different protocol.
+
+### Outcome of section 6 (E6)
+
+3 seeds per cell, so only large effects are visible. Selection on validation accuracy unless stated.
+
+1. **Weak.** Tuned GCN confidence minus accuracy: −0.051 at h = 0.1 and −0.018 at h = 0.3. The per-seed values change sign
+   (h = 0.1: +0.009, −0.082, −0.080; h = 0.3: +0.050, −0.100, −0.005), and selecting by validation NLL gives +0.004 and −0.001.
+   Under-confidence is largely a property of the default recipe (default GCN −0.055 and −0.083; default MLP −0.136, tuned +0.005).
+2. **Failed.** Gain from tuning at h = 0.1: MLP +0.005, GCN −0.002, GraphSAGE +0.002, GAT +0.033 (max +0.079). The GAT default is
+   unstable at this h (0.363 vs 0.396 tuned), which is probably why.
+3. **Held.** GCN − MLP accuracy, default → tuned: −0.204 → −0.211 (h = 0.1), −0.092 → −0.098 (h = 0.3), +0.347 → +0.344 (h = 0.7).
+4. **Held.** Tuned GCN at h = 0.7: ECE after TS 0.035 in the lowest-degree bin, 0.010 in the highest.
+
+The configurations chosen by validation accuracy were spread over the grid (most common: weight decay 5e-5 with dropout 0.2, 11 of 36 runs); the default (5e-4, 0.5) was chosen in 2 of 36.
