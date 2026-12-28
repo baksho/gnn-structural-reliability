@@ -101,6 +101,8 @@ Each stage maps to one module in [`src/gnnrel/`](src/gnnrel): `data/` (1–2), `
 
 ## Project setup
 
+**Experiment labels.** Wherever this section (or any other) refers to an experiment such as E5 or E6, the complete list is in the [experiment register](docs/THEORY.md#experiment-register) (also reproduced in [RESULTS.md](docs/RESULTS.md#experiments)): for each experiment, its question, design, code, raw data and outputs. The experiments are E1 and E3 to E7 as described here, plus the later E8 to E10 and the E6+/E6R extension listed in the register. **There is no E2:** that number was never assigned to an experiment, so the numbering skips it (the per-degree analysis, which one might look for under it, is part of E1). The labels were kept because they appear in file names, figures and results.
+
 Setup at a glance:
 
 * **Synthetic graphs:** degree-corrected contextual SBM ([`csbm.py`](src/gnnrel/data/csbm.py)). 3,000 nodes, 5 classes, Pareto(2.5) degree propensities, Gaussian features with SNR 1.5 (MLP ≈ 62% accuracy). Homophily is swept from 0 to 1. Graph sample, split and initialisation all vary with the seed.
