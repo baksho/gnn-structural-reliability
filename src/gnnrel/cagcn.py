@@ -12,7 +12,7 @@ Confidence Calibration", NeurIPS 2021 (arXiv:2109.14285). Checked against the fu
 
 Because every t_i > 0, dividing by it never changes the argmax, so accuracy is untouched (their Propositions 1 and 2).
 
-What the paper does not state, and what we chose (see docs/THEORY.md, section 5): the learning rate, number of epochs and
+What the paper does not state, and what we chose (see docs/THEORY.md, Part F): the learning rate, number of epochs and
 dropout for this model. We use Kipf and Welling's values (Adam, lr 0.01, 200 epochs, dropout 0.5 on the hidden layer) and
 no early stopping, since only validation nodes carry labels here. L_nll is averaged over validation nodes and the
 undefined normaliser n of L_cal is taken to be the number of validation nodes. "Correct" and "wrong" refer to the base

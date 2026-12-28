@@ -1,4 +1,4 @@
-"""E6: do the E1 findings survive hyperparameter tuning? (pre-registered in docs/THEORY.md, section 6)
+"""E6: do the E1 findings survive hyperparameter tuning? (pre-registered in docs/THEORY.md, Part E)
 
     python experiments/tuning.py
 

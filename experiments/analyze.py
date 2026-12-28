@@ -287,7 +287,7 @@ def _paired(a, b):
 
 
 def e5(md):
-    """Depth test for P4. The decision rule is fixed in docs/THEORY.md, section 3."""
+    """Depth test for P4. The decision rule is fixed in docs/THEORY.md, Part C."""
     rows = []
     for r in load("e5"):
         pb = sorted(r["per_bin"], key=lambda b: b["bin"])
@@ -308,7 +308,7 @@ def e5(md):
     show = out[["h", "model", "n_seeds", "acc", "acc_low", "acc_high", "delta", "delta_ci"]]
     md.append("## E5: does depth erase the low-degree advantage? (P4 follow-up)\n\n"
               "DC-CSBM, 20 seeds, paired across depth. `delta` = accuracy of the highest minus the lowest "
-              "degree quintile; ± is the 95% t-interval over seeds. Pre-registered in `docs/THEORY.md` §3.\n\n"
+              "degree quintile; ± is the 95% t-interval over seeds. Pre-registered in `docs/THEORY.md` Part C.\n\n"
               + show.round(3).to_markdown(index=False) + "\n")
 
     checks = []
@@ -317,16 +317,16 @@ def e5(md):
         m1, c1 = d1.mean(), ci95(d1)
         m12, c12 = _paired(d1, d2)
         m32, c32 = _paired(d3, d2)
-        checks.append((f"1. h={h}: Δ_1 < 0, interval excludes 0", m1 + c1 < 0, f"Δ_1 = {m1:+.3f} ± {c1:.3f}"))
-        checks.append((f"2. h={h}: Δ_1 < Δ_2 (paired)", m12 + c12 < 0, f"Δ_1−Δ_2 = {m12:+.3f} ± {c12:.3f}"))
-        checks.append((f"5. h={h} (secondary): Δ_3 ≥ Δ_2", m32 - c32 >= 0 or m32 >= 0,
+        checks.append((f"E5-1 h={h}: Δ_1 < 0, interval excludes 0", m1 + c1 < 0, f"Δ_1 = {m1:+.3f} ± {c1:.3f}"))
+        checks.append((f"E5-2 h={h}: Δ_1 < Δ_2 (paired)", m12 + c12 < 0, f"Δ_1−Δ_2 = {m12:+.3f} ± {c12:.3f}"))
+        checks.append((f"E5-5 h={h} (secondary): Δ_3 ≥ Δ_2", m32 - c32 >= 0 or m32 >= 0,
                        f"Δ_3−Δ_2 = {m32:+.3f} ± {c32:.3f}"))
     for L in (1, 2, 3):
         d = get(0.70, "gcn", L).delta.values
-        checks.append((f"3. h=0.70 (control): Δ_{L} > 0", d.mean() - ci95(d) > 0, f"Δ_{L} = {d.mean():+.3f} ± {ci95(d):.3f}"))
+        checks.append((f"E5-3 h=0.70 (control): Δ_{L} > 0", d.mean() - ci95(d) > 0, f"Δ_{L} = {d.mean():+.3f} ± {ci95(d):.3f}"))
     for h in (0.10, 0.15, 0.70):
         d = get(h, "mlp", 2).delta.values
-        checks.append((f"4. h={h}: MLP interval includes 0", abs(d.mean()) <= ci95(d), f"Δ = {d.mean():+.3f} ± {ci95(d):.3f}"))
+        checks.append((f"E5-4 h={h}: MLP interval includes 0", abs(d.mean()) <= ci95(d), f"Δ = {d.mean():+.3f} ± {ci95(d):.3f}"))
     chk = pd.DataFrame([{"prediction": a, "outcome": "holds" if ok else "does not hold", "estimate": e}
                         for a, ok, e in checks])
     md.append("### E5: pre-registered predictions\n\n" + chk.to_markdown(index=False) + "\n")
@@ -384,7 +384,7 @@ def _fmt(m, h):
 
 
 def e7(md):
-    """Temperature scaling vs CaGCN vs per-degree-bin temperature (docs/THEORY.md, section 5)."""
+    """Temperature scaling vs CaGCN vs per-degree-bin temperature (docs/THEORY.md, Part F)."""
     recs, bins, conf = [], [], []
     for src in ("e1", "e4"):
         path = _raw_path(f"e7_{src}")
@@ -468,7 +468,7 @@ def e7(md):
 
 # ---------------------------------------------------------------------------------------------------------- E6
 def e6(md):
-    """Hyperparameter tuning (docs/THEORY.md, section 6). Selection uses validation data only."""
+    """Hyperparameter tuning (docs/THEORY.md, Part E). Selection uses validation data only."""
     raw = load("e6")
     df = pd.DataFrame([{k: v for k, v in r.items() if k != "per_bin"} | {
         "ece_ts_bin0": next(b["ece_ts"] for b in r["per_bin"] if b["bin"] == 0),
@@ -500,18 +500,18 @@ def e6(md):
     md.append("\n### Pre-registered predictions\n")
     for h in (0.1, 0.3):
         q = t[(t.model == "gcn") & (t.h == h)].conf_minus_acc
-        md.append(f"1. GCN, h = {h}: tuned confidence − accuracy = {q.mean():+.3f} (per seed {', '.join(f'{x:+.3f}' for x in q)}).")
+        md.append(f"E6-1. GCN, h = {h}: tuned confidence − accuracy = {q.mean():+.3f} (per seed {', '.join(f'{x:+.3f}' for x in q)}).")
     for m in ("mlp", "gcn", "sage", "gat"):
         a = t[(t.model == m) & (t.h == 0.1)].set_index("seed").acc
         b = d[(d.model == m) & (d.h == 0.1)].set_index("seed").acc
-        md.append(f"2. {m}, h = 0.1: accuracy gain from tuning = {(a - b).mean():+.3f} (max over seeds {(a - b).max():+.3f}).")
+        md.append(f"E6-2. {m}, h = 0.1: accuracy gain from tuning = {(a - b).mean():+.3f} (max over seeds {(a - b).max():+.3f}).")
     for h in (0.1, 0.3, 0.7):
         for lab, src in (("default", d), ("tuned", t)):
             g = src[(src.model == "gcn") & (src.h == h)].set_index("seed").acc
             mm = src[(src.model == "mlp") & (src.h == h)].set_index("seed").acc
-            md.append(f"3. h = {h}, {lab}: GCN − MLP accuracy = {(g - mm).mean():+.3f}.")
+            md.append(f"E6-3. h = {h}, {lab}: GCN − MLP accuracy = {(g - mm).mean():+.3f}.")
     q = t[(t.model == "gcn") & (t.h == 0.7)]
-    md.append(f"4. GCN, h = 0.7, tuned: ECE (TS) lowest-degree bin {q.ece_ts_bin0.mean():.3f} vs highest-degree bin {q.ece_ts_bin4.mean():.3f}.")
+    md.append(f"E6-4. GCN, h = 0.7, tuned: ECE (TS) lowest-degree bin {q.ece_ts_bin0.mean():.3f} vs highest-degree bin {q.ece_ts_bin4.mean():.3f}.")
     sel = df.groupby(keys).apply(lambda g: pd.Series({"best_wd": g.loc[g.val_acc.idxmax()].wd, "best_drop": g.loc[g.val_acc.idxmax()].dropout}),
                                  include_groups=False).reset_index()
     md.append("\nChosen configurations (val acc), count over runs: " + "; ".join(

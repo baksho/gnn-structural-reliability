@@ -51,7 +51,7 @@ def jobs_for(exp: str, quick: bool):
         seeds = range(2) if quick else range(10)    # seeds 5 to 9 were added after the first five (resumable)
         for d, b, m, s in itertools.product(names, [0.0, 1.0], MODELS, seeds):
             yield {"exp": "e4", "graph": d, "model": m, "seed": s, "beta": b}
-    elif exp == "e5":   # depth test for P4 (docs/THEORY.md, section 3); pre-registered
+    elif exp == "e5":   # depth test for P4 (docs/THEORY.md, Part C); pre-registered
         n_seeds = range(2) if quick else range(20)
         hs = [0.15] if quick else [0.10, 0.15, 0.70]
         for h, (m, L), s in itertools.product(hs, [("mlp", 2), ("gcn", 1), ("gcn", 2), ("gcn", 3)], n_seeds):

@@ -5,7 +5,7 @@
 
 The base models are the ones trained by experiments/run.py; this script only re-calibrates their logits, so every
 calibrator sees identical base predictions and the comparison is paired by construction. Pre-registered in
-docs/THEORY.md, section 5. Rows are appended to results/raw/e7_<src>.jsonl and the script resumes where it stopped.
+docs/THEORY.md, Part F. Rows are appended to results/raw/e7_<src>.jsonl and the script resumes where it stopped.
 """
 from __future__ import annotations
 
