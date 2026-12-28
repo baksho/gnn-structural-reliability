@@ -8,7 +8,7 @@ This file lists every result of the project in one place: the experiments, the p
 - [Predictions versus outcomes](#predictions-versus-outcomes)
 - [Main findings](#main-findings)
 - [What did not hold up](#what-did-not-hold-up)
-- [Results by experiment](#results-by-experiment): [E1](#e1) · [E3](#e3) · [E4](#e4) · [E5](#e5) · [E5b](#e5b) · [E6](#e6) · [E7](#e7) · [E7b](#e7b)
+- [Results by experiment](#results-by-experiment): [E1](#e1) · [E3](#e3) · [E4](#e4) · [E5](#e5) · [E5b](#e5b) · [E6](#e6) · [E7](#e7) · [E7b](#e7b) · [E6+/E6R](#e6plus) · [E8](#e8) · [E10](#e10) · [E9](#e9)
 - [Protocol notes](#protocol-notes)
 - [File index](#file-index)
 
@@ -26,6 +26,10 @@ There is no E2 (the per-degree analysis is part of E1). Each experiment is defin
 | **E6** | Do the synthetic findings survive hyperparameter tuning? | DC-CSBM, h ∈ {0.1, 0.3, 0.7}; 4 models; weight decay × dropout grid (9 configurations); 3 seeds; selection on validation data | Part E | [`tuning.py`](../experiments/tuning.py) | [e6.jsonl.gz](../results/raw/e6.jsonl.gz) | [selected configurations](../results/e6_selected.csv) | none |
 | **E7** | Is post-hoc calibration enough? Temperature scaling vs CaGCN vs a per-degree-bin temperature | Re-calibrates the saved E1 logits (5 seeds) and E4 logits (10 seeds); ECE per degree bin; conformal coverage after each calibrator | Part F | [`calibrators.py`](../experiments/calibrators.py) | [e7_e1.jsonl.gz](../results/raw/e7_e1.jsonl.gz), [e7_e4.jsonl.gz](../results/raw/e7_e4.jsonl.gz) | [overall](../results/e7_overall.csv), [summary](../results/e7_summary.csv), [degree bins](../results/e7_degree_bins.csv), [conformal](../results/e7_conformal.csv) | [CaGCN vs TS](../figures/e7_cagcn_vs_ts.png) |
 | **E7b** | Is the CaGCN result an artefact of the training details the paper leaves open? (exploratory) | GCN base model on Cora, CiteSeer, Squirrel, Chameleon; 12 combinations of learning rate, epochs, dropout; 5 seeds | Part F | [`cagcn_sensitivity.py`](../experiments/cagcn_sensitivity.py) | none (uses saved logits) | [csv](../results/e7b_cagcn_sensitivity.csv), [md](../results/e7b_cagcn_sensitivity.md) | none |
+| **E8** | Does Part G explain the sign and size of the coverage failure under hub-biased calibration, and does the failure grow with selection strength? | E3 and E4 models trained on a random split (β = 0) and held fixed; calibration set re-drawn at β' ∈ {0, 0.25, 0.5, 1, 2}, 20 draws; 280 models | Part G | [`selection_theory.py`](../experiments/selection_theory.py), [`analyze_e8.py`](../experiments/analyze_e8.py) | [e8.jsonl.gz](../results/raw/e8.jsonl.gz) | [md](../results/e8_selection_theory.md), [csv](../results/e8_selection_theory_cells.csv) | none |
+| **E9** | Are the labelled nodes of public benchmarks biased toward high degree? (descriptive, no prediction) | Public Planetoid splits of Cora, CiteSeer, PubMed; maximum-likelihood β̂ and class-stratified permutation test | [PRIOR_WORK.md](PRIOR_WORK.md), Task 2 note in RESULTS | [`selection_evidence.py`](../experiments/selection_evidence.py) | none | [md](../results/selection_evidence.md), [csv](../results/selection_evidence.csv) | none |
+| **E6+ / E6R** | Do the E6 findings survive 10 seeds and tuning on real graphs? | E6 grid with seeds 0-9 (DC-CSBM); Cora, CiteSeer, Chameleon, Squirrel × 4 models × 9 configurations (MLP, GCN, SAGE 5 seeds, GAT 3); conformal coverage under β' = 1 for every configuration | Part H | [`tuning.py`](../experiments/tuning.py), [`tuning_real.py`](../experiments/tuning_real.py), [`analyze_e6r.py`](../experiments/analyze_e6r.py) | [e6.jsonl.gz](../results/raw/e6.jsonl.gz), [e6r.jsonl.gz](../results/raw/e6r.jsonl.gz) | [e6_selected.csv](../results/e6_selected.csv), [e6r_tuning.md](../results/e6r_tuning.md), [e6r_selected.csv](../results/e6r_selected.csv) | none |
+| **E10** | Do the coverage findings hold when the model is trained inductively (train+validation subgraph only)? | MLP, GCN, SAGE × Cora, CiteSeer, Chameleon, Squirrel, DC-CSBM n = 3000 and n = 20000; 5 seeds; paired transductive control; calibration re-drawn at β' ∈ {0, 1, 2} | Part I | [`inductive.py`](../experiments/inductive.py), [`analyze_e10.py`](../experiments/analyze_e10.py) | [e10.jsonl.gz](../results/raw/e10.jsonl.gz) | [e10_inductive.md](../results/e10_inductive.md), [e10_inductive_cells.csv](../results/e10_inductive_cells.csv) | none |
 
 There is no E2: the per-degree analysis is part of E1. The `e1_...`, `e3_...` file names are produced by [`analyze.py`](../experiments/analyze.py); every number in [RESULTS.md](RESULTS.md) can be regenerated with `make figures`. [`results/summary.md`](../results/summary.md) holds the full generated tables.
 
@@ -44,6 +48,9 @@ The prediction IDs are defined in [THEORY.md](THEORY.md#prediction-register). P1
 | **C2** Hub-biased labels break marginal coverage; weighted CP restores it; Mondrian restores per-bin coverage at a set-size cost | **AGREED:** see [E3](#e3); on real graphs the direction of the break depends on the dataset ([E4](#e4)) |
 | **C3** DAPS inherits standard CP's weaknesses under bias | **AGREED:** see [E3](#e3) and [E4](#e4). It is also *worse* on low-degree nodes even without bias |
 | **E7-1** CaGCN keeps accuracy ([THEORY.md Part F](THEORY.md#part-f-is-post-hoc-calibration-enough-temperature-scaling-versus-cagcn-e7-1-to-e7-5-e7b)) | **AGREED:** identical in every run |
+| **G-1 … G-4** (Part G: sign, bound, dose-response, Mondrian fix) | **AGREED / PARTLY:** sign 26/26, bound 0/112 cells violated, dose-response 27/28 cells monotone, Mondrian 109/112 cells within ±0.02; failures concentrated in Chameleon at β' = 1 (17 bin-0 calibration nodes). See [E8](#e8) |
+| **H-1 … H-8** (Part H: tuning on 10 synthetic seeds and 4 real graphs) | **MIXED:** H-1 partly (vanishes under validation-NLL selection), H-2 agreed except my GAT expectation, H-3, H-4, H-5, H-7, H-8 agreed, **H-6 failed** (MLP on Chameleon and Squirrel gain 0.05 to 0.06 from tuning). See [E6+/E6R](#e6plus) |
+| **I-1 … I-5** (Part I: inductive setting) | **MOSTLY AGREED:** I-1, I-2 agreed; I-3 partly (GraphSAGE fails), I-4 partly (14/15). See [E10](#e10) |
 | **E7-2** no CaGCN gain over TS for GCN at h = 0.7 | **AGREED:** +0.009 ± 0.009 (CaGCN slightly worse) |
 | **E7-3** CaGCN beats TS on Squirrel for at least 2 of 3 GNNs | **AGREED with 10 seeds, not with the first 5:** GCN −0.016 ± 0.011, GAT −0.015 ± 0.009, GraphSAGE −0.004 ± 0.007. With the first 5 seeds only GAT's interval excluded 0. I saw those 5 before extending to 10 (the extension was planned beforehand) |
 | **E7-4** CaGCN does not fix lowest-degree coverage of standard CP on Squirrel at β = 1 | **AGREED:** 0.780, 0.815, 0.805 (GAT, GCN, GraphSAGE) |
@@ -85,7 +92,10 @@ Experiment IDs link to the per-experiment sections below.
 | 8 | **On heterophilous real graphs, hub-biased labels cost low-degree coverage, and Mondrian fixes it.** At β = 1, standard CP covers only 0.78–0.83 of the lowest-degree bin on Squirrel (GCN, GAT, GraphSAGE and the MLP) and 0.83–0.90 on Chameleon. Weighted CP alone recovers only part of it on Squirrel (0.85–0.87 for the three GNNs). Mondrian by degree gives 0.897–0.912 on both. **Actor shows no such failure** (standard CP 0.87–0.91). | [E4](#e4) |
 | 9 | **A graph-aware calibrator (CaGCN) does not beat temperature scaling where temperature scaling already works, and helps only partly where it does not.** On Cora, CiteSeer and PubMed it is *worse* by 0.011–0.021 ECE for GCN, GraphSAGE and GAT (10 seeds). None of 12 learning-rate, epoch and dropout settings, the details the paper leaves open, beats temperature scaling on Cora or CiteSeer (E7b, GCN base model, 5 seeds; the best setting, chosen on test and so optimistic, gives 0.039 vs 0.034 on Cora and 0.042 vs 0.033 on CiteSeer). On Squirrel it lowers ECE for GCN (−0.016 ± 0.011) and GAT (−0.015 ± 0.009) but not GraphSAGE (−0.004 ± 0.007); on Chameleon the intervals include 0. Under hub-biased labels on Squirrel it is worse than temperature scaling (+0.009 to +0.010). Accuracy is identical by construction. On the synthetic sweep there is no consistent difference. | [E7](#e7), [E7b](#e7b) |
 | 10 | **A better calibrator does not fix coverage under hub-biased labels.** On Squirrel at β = 1, standard conformal built on CaGCN probabilities covers 0.78–0.82 of the lowest-degree bin (temperature scaling: 0.78–0.81); Mondrian by degree gives 0.895–0.900 with CaGCN. Exploratory, not pre-registered: a per-degree-bin temperature, fitted on the same hub-biased validation nodes, lifts standard conformal to 0.86–0.88 without any conformal change. I have not tested why. | [E7](#e7) |
-| 11 | **The synthetic findings mostly survive tuning (3 seeds).** The GNN-versus-MLP ordering does not change (GCN − MLP: −0.204 → −0.211 at h = 0.1, +0.347 → +0.344 at h = 0.7) and the low-degree calibration gap at h = 0.7 stays (ECE after TS 0.035 vs 0.010). The under-confidence of finding 3 is largely a property of the default recipe: at h = 0.1 the MLP goes from −0.136 (confidence minus accuracy) to +0.005 with the configuration chosen by validation accuracy, and GCN from −0.055 to +0.004 with the one chosen by validation NLL. One pre-registered prediction failed: tuning raised GAT accuracy at h = 0.1 by +0.033 (max +0.079), not under 0.03. | [E6](#e6) |
+| 11 | **The findings mostly survive tuning (10 synthetic seeds; four real graphs).** The GNN-versus-MLP ordering does not change (synthetic GCN − MLP: −0.219 → −0.223 at h = 0.1, +0.345 → +0.342 at h = 0.7; same sign on Cora, CiteSeer, Chameleon, Squirrel), the low-degree calibration gap at h = 0.7 stays (ECE after TS 0.038 vs 0.008), and the bin-0 coverage of the tuned GCN at β' = 1 is within 0.005 of the default on all four real graphs. Under-confidence (finding 3) is largely a property of the default and accuracy-selected recipes: it vanishes when configurations are chosen by validation NLL (−0.004 ± 0.022 at h = 0.1). Tuning does help substantially on the heterophilous real graphs (MLP +0.052 on Chameleon, +0.060 on Squirrel; GCN +0.032 on Squirrel), which failed prediction H-6, and with 3 to 5 seeds only large effects are visible. | [E6](#e6), [E6+/E6R](#e6plus) |
+| 12 | **The coverage failure under hub-biased calibration has a simple explanation, but it is large in one graph only.** If calibration labels favour high degree, the standard-CP threshold is set by the high-degree score distribution; low-degree nodes then under-cover when they are harder and over-cover when they are easier (THEORY Part G). The sign was right in 26 of 26 significant cells, the bound TV × (per-bin coverage spread) held in every cell, and the effect grows with selection strength. In size, the bin-0 shortfall at β' = 1 is 0.024 on Squirrel and below 0.005 elsewhere. The sign statement was partly formulated after seeing E3/E4 results. | [E8](#e8) |
+| 13 | **Public benchmark training labels lean mildly toward hubs, not to the degree used in the simulations.** Maximum-likelihood β̂ = 0.36 (Cora), 0.27 (CiteSeer), 0.15 (PubMed, not significant); validation and test nodes show none. β = 1 to 2 is therefore a stress test and not an estimate of what benchmarks do. | [E9](#e9) |
+| 14 | **The findings are not specific to transductive training.** With models trained on the train+validation subgraph only, marginal validity holds in all 18 cells, the sign rule holds in 24 of 24 significant cells, and the Squirrel GCN under-coverage is larger than in the transductive control (0.037 vs 0.015). On Squirrel an MLP under-covers low-degree nodes most (0.063), so that effect is a property of the data, not of message passing. | [E10](#e10) |
 
 ## What did not hold up
 
@@ -200,6 +210,23 @@ secondary prediction beyond the hub accuracy above.
 
 The configurations chosen by validation accuracy were spread over the grid (most common: weight decay 5e-5 with dropout 0.2, 11 of 36 runs); the default (5e-4, 0.5) was chosen in 2 of 36.
 
+### <a id="e6plus"></a>E6+ and E6R. Tuning with 10 synthetic seeds and on four real graphs (Part H)
+
+Pre-registered in [THEORY.md Part H](THEORY.md#part-h-do-the-findings-survive-tuning-on-more-seeds-and-on-real-graphs-h-1-to-h-8). Files: [e6_selected.csv](../results/e6_selected.csv) (synthetic, 10 seeds), [e6r_tuning.md](../results/e6r_tuning.md) and [e6r_selected.csv](../results/e6r_selected.csv) (real graphs, MLP/GCN/SAGE 5 seeds, GAT 3 seeds), code [`tuning.py`](../experiments/tuning.py), [`tuning_real.py`](../experiments/tuning_real.py), [`analyze_e6r.py`](../experiments/analyze_e6r.py). Selection by validation accuracy.
+
+| Prediction | Outcome |
+|---|---|
+| H-1 under-confidence of tuned GCN, h = 0.1 and 0.3 | **PARTLY AGREED:** −0.043 ± 0.029 (h = 0.1) and −0.044 ± 0.039 (h = 0.3), intervals exclude 0 but only just. Selecting by validation NLL instead gives −0.004 ± 0.022 and +0.003 ± 0.020, so the under-confidence is mainly a property of accuracy-selected and default configurations, not a robust finding. |
+| H-2 gain from tuning < 0.03 at h = 0.1 (MLP, GCN, SAGE); GAT expected to exceed it | **AGREED for MLP (+0.002), GCN (−0.002), SAGE (+0.004). My declared expectation for GAT was wrong:** its mean gain is +0.009 ± 0.020 (one seed gains 0.079). |
+| H-3 sign of GCN − MLP unchanged | **AGREED:** −0.219 → −0.223 (h = 0.1), −0.092 → −0.092 (h = 0.3), +0.345 → +0.342 (h = 0.7), ± 0.01 to 0.017. |
+| H-4 low-degree ECE higher than high-degree at h = 0.7 | **AGREED:** +0.029 ± 0.010 (0.038 vs 0.008). |
+| H-5 sign of GCN − MLP unchanged on real graphs | **AGREED** on 4 of 4 graphs (Cora +0.160 → +0.160, CiteSeer +0.044 → +0.049, Chameleon +0.138 → +0.103, Squirrel +0.112 → +0.085); the gap shrinks on the two heterophilous graphs because the MLP gains most from tuning. |
+| H-6 gain from tuning < 0.03 except GAT | **FAILED:** 3 of 12 cells exceed it: Chameleon MLP +0.052, Squirrel MLP +0.060, Squirrel GCN +0.032. On Cora and CiteSeer tuning changes accuracy by less than 0.01 for every model. |
+| H-7 low-vs-high-degree ECE sign unchanged for GCN on ≥ 3 of 4 graphs | **AGREED** on 3 of 4 (Chameleon flips, from +0.010 to −0.009, both close to 0). |
+| H-8 degree-selection effect on coverage persists after tuning | **AGREED:** GCN bin-0 coverage of standard CP at β' = 1 differs from the default by ≤ 0.005 on all four graphs; Squirrel stays at 0.856. |
+
+Two limits. With 3 to 5 seeds on real graphs, only large effects are visible. And the tuned bin-0 coverage of single models can move by 0.05 to 0.13 (Squirrel MLP 0.802 → 0.932, SAGE 0.865 → 0.800), so the coverage of one tuned model on a heterophilous graph is not stable across configurations.
+
 ### <a id="e7"></a>E7. Is post-hoc calibration enough? Temperature scaling versus CaGCN
 
 Pre-registered in [THEORY.md Part F](THEORY.md#part-f-is-post-hoc-calibration-enough-temperature-scaling-versus-cagcn-e7-1-to-e7-5-e7b). Real graphs use 10 seeds; the synthetic sweep reuses the 5 E1 base models. The real-graph extension from 5 to 10 seeds was planned before the results, but the first 5 seeds were analysed before the other 5 ran; where that matters it is stated.
@@ -239,6 +266,45 @@ claim of an improvement over TS on Cora, CiteSeer and PubMed. That may come from
 ![E7 CaGCN vs TS](../figures/e7_cagcn_vs_ts.png)
 
 *Paired difference in ECE (CaGCN minus temperature scaling), 10 seeds; negative means CaGCN is better.*
+
+### <a id="e8"></a>E8. Theory check: sign, size and dose-response of the coverage failure (Part G)
+
+Models trained under a random split and held fixed; the calibration set is re-drawn with selection exponent β' ∈ {0, 0.25, 0.5, 1, 2}; 280 models (6 real graphs and DC-CSBM at h = 0.7, 4 models, 5 to 10 seeds), 20 draws each. Full tables: [results/e8_selection_theory.md](../results/e8_selection_theory.md). The sign statement was partly formulated after seeing E3/E4 (post hoc); the dose-response and the bound were not computed before.
+
+| Prediction | Outcome |
+|---|---|
+| G-1 sign | AGREED in 26 of 26 cells with a significant gap and |Δc| > 0.02 (28 cells qualified). The sign is predicted by the accuracy–degree slope: low-degree nodes are harder on Squirrel, CiteSeer and DC-CSBM (under-coverage); easier on Cora, PubMed, Chameleon (over-coverage). |
+| G-2 bound | AGREED at cell level (0 of 112 cells exceed TV·R + 0.01; median |gap|/(TV·R) = 0.46, max 1.13). At draw level 14.0% of draws exceed it, because a single calibration set has sampling noise that the population statement ignores. |
+| G-3 dose-response | AGREED: 1 of 28 graph × model cells shows a decrease beyond the 95% half-widths (DC-CSBM, MLP, which has no degree effect). |
+| G-4 Mondrian | PARTLY: 3 of 112 cells miss the ±0.02 band, all Chameleon at β' = 1, where bin 0 holds about 17 calibration nodes and the method over-covers (0.92 to 0.93). At β' = 2 Mondrian returns full sets on Chameleon and Squirrel (bin-0 coverage 1.00, no information). |
+
+**Size of the effect, which limits the claim.** Averaged over models, the bin-0 coverage shortfall at β' = 1 is 0.024 on Squirrel and below 0.005 on every other graph; at β' = 2 it is 0.033 on Squirrel, 0.008 on DC-CSBM, 0.007 on CiteSeer. Marginal coverage moves by at most 0.036 (Squirrel, β' = 2). The failure is theoretically explained and monotone in selection strength, but practically large only on Squirrel in this design. A paper claim has to say that. The larger E4 numbers for Squirrel (bin-0 coverage 0.78 to 0.83 at β = 1) come from models whose *training* labels were also hub-biased; E8 biases only the calibration set.
+
+### <a id="e9"></a>E9. Are benchmark labels degree-biased? (descriptive)
+
+Public Planetoid split, training nodes (Yang et al. protocol, 20 per class). Maximum-likelihood exponent β̂ of P(labelled) ∝ (deg+1)^β, with 95% profile-likelihood interval, and a class-stratified permutation test (2000 permutations) on the mean log-degree. Table: [results/selection_evidence.md](../results/selection_evidence.md).
+
+| Graph | β̂ (95% interval) | permutation p | mean degree, labelled vs all |
+|---|---|---|---|
+| Cora | 0.36 (0.07, 0.62) | 0.022 | 4.56 vs 3.90 |
+| CiteSeer | 0.27 (−0.04, 0.57) | 0.024 | 3.03 vs 2.74 |
+| PubMed | 0.15 (−0.16, 0.44) | 0.28 | 4.95 vs 4.50 |
+
+Validation and test nodes of the same splits show no degree bias (β̂ between −0.05 and 0.10; CiteSeer test p = 0.010 with β̂ = 0.10). **Reading:** the public training sets lean mildly toward hubs (β̂ about 0.2 to 0.4), significantly on Cora and CiteSeer by the permutation test, but this is far below the β = 1 and 2 used in E3 to E4, and it concerns training labels, which the conformal guarantee does not depend on. The data therefore do **not** show that benchmark calibration sets are hub-biased. The motivation for β ≥ 1 has to come from settings where labels follow attention or study effort: the literature on protein-interaction and gene-annotation resources documents such study bias (Schaefer et al., Front. Genet. 2015; Haynes et al., Sci. Rep. 2018), but I read only search-result excerpts of those papers, not the full texts, so treat them as pointers, not verified support.
+
+### <a id="e10"></a>E10. Inductive versus transductive training (Part I)
+
+Pre-registered in [THEORY.md Part I](THEORY.md#part-i-is-the-finding-specific-to-transductive-training-e10-i-1-to-i-5). Models trained on the subgraph induced by train and validation nodes, evaluated on the full graph; each result is paired with a transductive control on the same split. MLP, GCN, GraphSAGE; Cora, CiteSeer, Chameleon, Squirrel, DC-CSBM (n = 3000) and a synthetic DC-CSBM with n = 20000; 5 seeds. Full tables: [results/e10_inductive.md](../results/e10_inductive.md), [e10_inductive_cells.csv](../results/e10_inductive_cells.csv). Code: [`inductive.py`](../experiments/inductive.py), [`analyze_e10.py`](../experiments/analyze_e10.py).
+
+| Prediction | Outcome |
+|---|---|
+| I-1 marginal coverage 0.90 ± 0.01 at β' = 0 | **AGREED:** 0 of 18 cells outside the band. |
+| I-2 sign rule of Part G | **AGREED:** 24 of 24 significant cells with |Δc| > 0.02. |
+| I-3 Squirrel bin-0 shortfall ≥ 0.015 at β' = 1, GCN and SAGE | **PARTLY AGREED:** GCN 0.037 (transductive control 0.015), SAGE 0.008 (control 0.012), so it fails for SAGE in both settings. |
+| I-4 Mondrian bin 0 within 0.02 of 0.90 (≥ 30 calibration nodes) | **PARTLY AGREED:** 14 of 15 cells; Squirrel MLP is at 0.922 with 33 bin-0 calibration nodes. |
+| I-5 (descriptive) | Inductive accuracy is below transductive for GCN and SAGE on every graph except CiteSeer GCN (+0.008); the largest drops are Chameleon GCN −0.173, Squirrel GCN −0.110, Chameleon SAGE −0.099. The sign of Δc differs in 1 of 18 cells (DC-CSBM MLP, where Δc ≈ 0 anyway). |
+
+**Reading.** The coverage findings are not specific to transductive training: validity at β' = 0 holds, the sign rule holds and the Squirrel failure is at least as large for GCN when the model is inductive. **A caveat that matters for the paper's framing:** on Squirrel the MLP has the largest bin-0 shortfall of the three models (0.063 inductive, 0.068 transductive), larger than either GNN. The degree effect on coverage on that graph therefore comes from how node difficulty correlates with degree in the data, not from message passing. The synthetic n = 20000 graph behaves like n = 3000 (GCN shortfall 0.005, SAGE 0.010), as a size check only; no larger real graph could be used (ogbn-arxiv on snap.stanford.edu, and the Amazon and Coauthor graphs on github.com, returned HTTP 403 here).
 
 ### <a id="e7b"></a>E7b. Sensitivity of CaGCN to its open training details (exploratory)
 

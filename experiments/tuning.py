@@ -27,7 +27,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RAW = os.path.join(ROOT, "results", "raw")
 CSBM = dict(n=3000, num_classes=5, avg_degree=10.0, degree_tail=2.5, feature_dim=32, feature_snr=1.5)
 HS = [0.1, 0.3, 0.7]
-SEEDS = [0, 1, 2]
+SEEDS = list(range(10))   # seeds 0-2 were run first (Part E); 3-9 added for Part H
 WDS = [5e-5, 5e-4, 5e-3]
 DROPS = [0.2, 0.5, 0.8]
 DEFAULT = (5e-4, 0.5)

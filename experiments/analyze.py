@@ -485,7 +485,7 @@ def e6(md):
     md.append("\n## E6: do the findings survive hyperparameter tuning?\n")
     md.append(f"DC-CSBM, h ∈ {{0.1, 0.3, 0.7}}, {df.seed.nunique()} seeds, grid of weight decay × dropout "
               f"({n_cfg} configurations per run). Selection uses validation data only. Mean over seeds; "
-              "Δ is tuned (val acc) minus default, paired by seed (3 seeds, so intervals are wide).\n")
+              f"Δ is tuned (val acc) minus default, paired by seed ({df.seed.nunique()} seeds).\n")
     md.append("| h | model | selection | test acc | confidence − acc | ECE (TS) | ECE (TS), lowest-deg bin | ECE (TS), highest-deg bin | Δ acc vs default |\n|---|---|---|---|---|---|---|---|---|")
     base = picked["default"].set_index(keys)
     for (h, m), _ in out.groupby(["h", "model"]):

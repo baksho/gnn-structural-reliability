@@ -21,6 +21,10 @@ by a number. The two tables below define every ID used anywhere in the repositor
 | **E6** | Do the synthetic findings survive hyperparameter tuning? | DC-CSBM, h ∈ {0.1, 0.3, 0.7}; 4 models; weight decay × dropout grid (9 configurations); 3 seeds; selection on validation data | Part E | [`tuning.py`](../experiments/tuning.py) | [e6.jsonl.gz](../results/raw/e6.jsonl.gz) | [selected configurations](../results/e6_selected.csv) | none |
 | **E7** | Is post-hoc calibration enough? Temperature scaling vs CaGCN vs a per-degree-bin temperature | Re-calibrates the saved E1 logits (5 seeds) and E4 logits (10 seeds); ECE per degree bin; conformal coverage after each calibrator | Part F | [`calibrators.py`](../experiments/calibrators.py) | [e7_e1.jsonl.gz](../results/raw/e7_e1.jsonl.gz), [e7_e4.jsonl.gz](../results/raw/e7_e4.jsonl.gz) | [overall](../results/e7_overall.csv), [summary](../results/e7_summary.csv), [degree bins](../results/e7_degree_bins.csv), [conformal](../results/e7_conformal.csv) | [CaGCN vs TS](../figures/e7_cagcn_vs_ts.png) |
 | **E7b** | Is the CaGCN result an artefact of the training details the paper leaves open? (exploratory) | GCN base model on Cora, CiteSeer, Squirrel, Chameleon; 12 combinations of learning rate, epochs, dropout; 5 seeds | Part F | [`cagcn_sensitivity.py`](../experiments/cagcn_sensitivity.py) | none (uses saved logits) | [csv](../results/e7b_cagcn_sensitivity.csv), [md](../results/e7b_cagcn_sensitivity.md) | none |
+| **E8** | Does Part G explain the sign and size of the coverage failure under hub-biased calibration, and does the failure grow with selection strength? | E3 and E4 models trained on a random split (β = 0) and held fixed; calibration set re-drawn at β' ∈ {0, 0.25, 0.5, 1, 2}, 20 draws; 280 models | Part G | [`selection_theory.py`](../experiments/selection_theory.py), [`analyze_e8.py`](../experiments/analyze_e8.py) | [e8.jsonl.gz](../results/raw/e8.jsonl.gz) | [md](../results/e8_selection_theory.md), [csv](../results/e8_selection_theory_cells.csv) | none |
+| **E9** | Are the labelled nodes of public benchmarks biased toward high degree? (descriptive, no prediction) | Public Planetoid splits of Cora, CiteSeer, PubMed; maximum-likelihood β̂ and class-stratified permutation test | [PRIOR_WORK.md](PRIOR_WORK.md), Task 2 note in RESULTS | [`selection_evidence.py`](../experiments/selection_evidence.py) | none | [md](../results/selection_evidence.md), [csv](../results/selection_evidence.csv) | none |
+| **E6+ / E6R** | Do the E6 findings survive 10 seeds and tuning on real graphs? | E6 grid with seeds 0-9 (DC-CSBM); Cora, CiteSeer, Chameleon, Squirrel × 4 models × 9 configurations (MLP, GCN, SAGE 5 seeds, GAT 3); conformal coverage under β' = 1 for every configuration | Part H | [`tuning.py`](../experiments/tuning.py), [`tuning_real.py`](../experiments/tuning_real.py), [`analyze_e6r.py`](../experiments/analyze_e6r.py) | [e6.jsonl.gz](../results/raw/e6.jsonl.gz), [e6r.jsonl.gz](../results/raw/e6r.jsonl.gz) | [e6_selected.csv](../results/e6_selected.csv), [e6r_tuning.md](../results/e6r_tuning.md), [e6r_selected.csv](../results/e6r_selected.csv) | none |
+| **E10** | Do the coverage findings hold when the model is trained inductively (train+validation subgraph only)? | MLP, GCN, SAGE × Cora, CiteSeer, Chameleon, Squirrel, DC-CSBM n = 3000 and n = 20000; 5 seeds; paired transductive control; calibration re-drawn at β' ∈ {0, 1, 2} | Part I | [`inductive.py`](../experiments/inductive.py), [`analyze_e10.py`](../experiments/analyze_e10.py) | [e10.jsonl.gz](../results/raw/e10.jsonl.gz) | [e10_inductive.md](../results/e10_inductive.md), [e10_inductive_cells.csv](../results/e10_inductive_cells.csv) | none |
 
 There is no E2: the per-degree analysis is part of E1. The `e1_...`, `e3_...` file names are produced by [`analyze.py`](../experiments/analyze.py); every number in [RESULTS.md](RESULTS.md) can be regenerated with `make figures`. [`results/summary.md`](../results/summary.md) holds the full generated tables.
 
@@ -38,6 +42,9 @@ There is no E2: the per-degree analysis is part of E1. The `e1_...`, `e3_...` fi
 | **E5-1 … E5-5** (H-depth) | A second layer erases the 1-layer low-degree advantage near h\*: five numbered sub-predictions with a decision rule | Part C | E5 |
 | **E6-1 … E6-4** | The synthetic findings survive tuning: under-confidence persists, small accuracy gain at h = 0.1, GCN − MLP sign unchanged, low-degree calibration gap at h = 0.7 persists | Part E | E6 |
 | **E7-1 … E7-5** | CaGCN keeps accuracy; no gain over TS at h = 0.7; gain on Squirrel for at least 2 of 3 GNNs; does not fix low-degree coverage; descriptive comparison with degree-TS | Part F | E7 |
+| **G-1 … G-4** | Sign of the coverage failure follows the accuracy–degree slope; marginal gap ≤ TV·R; effect nondecreasing in β'; Mondrian restores bin 0 | Part G | E8 |
+| **H-1 … H-8** | The E6 findings survive 10 seeds; real-graph tuning leaves GCN − MLP sign, ECE-by-degree sign and the coverage effect unchanged | Part H | E6+, E6R |
+| **I-1 … I-5** | The coverage findings hold in the inductive setting | Part I | E10 |
 
 Outcomes for every ID are in [RESULTS.md](RESULTS.md#predictions-versus-outcomes).
 
@@ -246,3 +253,109 @@ starts near the answer on that benchmark.
 **Decision rule.** "Post-hoc calibration is enough" is supported only if E7-3 holds and E7-4 fails. If E7-3 fails, a per-node
 temperature does not buy anything over TS in this setting. If E7-4 holds, a better calibrator does not replace a
 group-conditional conformal method. All outcomes are reported.
+
+## Part G. Why hub-biased labelling changes coverage, in which direction, and by how much (G-1 to G-3)
+
+*Written before experiment E8 (dose-response and theory check) was run. It uses the E3/E4 results already seen for β = 0, 1, 2, so the sign statement below is partly a post hoc explanation of those results. The tests in E8 use quantities not yet computed: coverage at β ∈ {0.25, 0.5}, and the bound.*
+
+**Setting.** A fixed trained model. A pool of n nodes is split into calibration and test nodes; each node has a degree bin g ∈ {0, …, B−1} (0 = lowest degree). Write S for the nonconformity score of the *true* label, so a node is covered by the set at threshold q iff S ≤ q. Standard split CP uses the ⌈(1−α)(n_cal+1)⌉-th smallest calibration score.
+
+**Assumptions.**
+
+* **A1 (scores depend on the node only through its bin).** Within a bin the true-label scores of calibration and test nodes are exchangeable draws from a distribution F_g (CDF). This is the "approximately true" assumption already noted in Part B: it ignores dependence through the graph and degree variation inside a bin, and it is a population-level (n → ∞) statement. The finite-sample coverage of a single calibration draw is random with a Beta-type spread, which this part does not model.
+* **A2 (selection acts through the bin and favours high degree).** A node of bin g enters the calibration set with probability ρ(g), nondecreasing in g. This holds for the selection rule used here, which draws the calibration nodes without replacement with probability proportional to (deg+1)^β, β ≥ 0. I do not prove monotonicity of the inclusion probability for successive sampling; E8 checks it numerically for every cell.
+
+Let π(g) be the share of pool nodes in bin g. Then the calibration and test bin distributions are π_cal(g) ∝ π(g) ρ(g) and π_test(g) ∝ π(g)(1 − ρ(g)), and F_cal = Σ π_cal(g) F_g, F_test = Σ π_test(g) F_g. In the population limit standard CP uses q* = inf{ q : F_cal(q) ≥ 1−α }.
+
+**Proposition 1 (exact characterisation).** Coverage of bin g on the test nodes is F_g(q*), and marginal test coverage is Σ π_test(g) F_g(q*) = F_test(q*). With continuous scores (the randomised APS score is continuous) F_cal(q*) = 1−α, so the marginal gap equals Σ (π_test − π_cal)(g) F_g(q*).
+
+**Proposition 2 (sign of the failure).**
+
+* (a) If low-degree bins are *harder*, meaning F_g(q) is nondecreasing in g for every q, then q* ≤ q*_test, marginal test coverage is ≤ 1−α, and the lowest-degree bin is covered no better than the test average: F_0(q*) ≤ F_test(q*) ≤ 1−α.
+* (b) If low-degree bins are *easier*, meaning F_g(q) is nonincreasing in g, every inequality reverses: coverage is ≥ 1−α overall and the lowest-degree bin is over-covered.
+
+*Proof of (a).* The ratio π_cal(g)/π_test(g) ∝ ρ(g)/(1−ρ(g)) is nondecreasing in g (A2), so π_cal dominates π_test in the likelihood-ratio order and hence stochastically. Since g ↦ F_g(q) is nondecreasing for each q, F_cal(q) = E_{π_cal}[F_g(q)] ≥ E_{π_test}[F_g(q)] = F_test(q) for all q. So {q : F_test(q) ≥ 1−α} ⊆ {q : F_cal(q) ≥ 1−α}, giving q* ≤ q*_test and F_test(q*) ≤ F_test(q*_test) = 1−α. Finally F_0 ≤ F_g for every g implies F_0(q*) ≤ F_test(q*). Part (b) is symmetric. ∎
+
+*What it explains.* The direction of the failure is set by the *direction of the accuracy–degree relationship*, which Part A (P4) already says depends on homophily and the graph: low-degree nodes are harder on homophilous graphs, so hub-biased calibration under-covers them; where low-degree nodes are easier (near h\*, possibly Chameleon), the failure reverses. This is the claim E8 tests on the real graphs.
+
+**Proposition 3 (size of the marginal gap).** With TV = ½ Σ |π_test − π_cal| and R = max_g F_g(q*) − min_g F_g(q*) (the spread of per-bin coverage at the threshold actually used):
+
+    | marginal test coverage − (1−α) |  ≤  TV · R.
+
+*Proof.* Σ_g (π_test − π_cal)(g) = 0, so Σ (π_test − π_cal)(g) F_g(q*) = Σ (π_test − π_cal)(g) (F_g(q*) − c) for any constant c, which is at most TV (max F_g − min F_g) in absolute value. ∎ TV grows with β (the selection ratio ρ/(1−ρ) becomes steeper), and R is the per-bin coverage spread seen under a random split. So the marginal gap is small when either factor is small: at small β, or for models whose coverage does not depend on degree.
+
+**What fixes do, in this language.** Mondrian by bin replaces q* by a per-bin threshold, so coverage of each bin is F_g(q_g) ≥ 1−α under A1 whatever ρ is (finite-sample, given enough calibration nodes in the bin); the cost is the number of calibration nodes per bin, which selection reduces in exactly the bin of interest, and larger sets for hard bins. Weighted CP with weights π_test/π_cal restores the *marginal* guarantee (Tibshirani et al. 2019; for degree-biased node sampling, Lunde 2023) but not per-bin coverage, since F_g(q) differs across bins. A better calibrator changes the F_g but does not remove the dependence of F_g on g.
+
+**Pre-registered predictions (E8).** Cells are (graph, model) pairs; models are trained with a random split (β = 0) and the calibration set is re-drawn with selection exponent β′ ∈ {0.25, 0.5, 1, 2}, 20 draws per model, 10 seeds (E4) or 10 seeds (E3 graph).
+
+* **G-1 (sign).** Let Δc = (coverage of the highest-degree bin) − (coverage of the lowest-degree bin) at β′ = 0. For every cell with |Δc| > 0.02, the sign of (marginal test coverage at β′ ∈ {1, 2}) − (1−α) equals −sign(Δc) whenever the 95% interval over seeds of that difference excludes 0. Success: agreement in at least 90% of such cells; every disagreement is listed.
+* **G-2 (bound).** For every cell and β′, the observed |marginal gap| is at most TV·R + 0.01, where TV and R are computed from the realised calibration/test bin shares and per-bin coverage in the same 20 draws. The 0.01 allows for finite calibration size. Success: no violation. The ratio |gap| / (TV·R) is reported as the tightness of the bound.
+* **G-3 (dose-response).** For each cell, |marginal gap| and the shortfall of the lowest-bin coverage below the random-split value are nondecreasing in β′ over {0, 0.25, 0.5, 1, 2} up to Monte-Carlo error (a decrease larger than the 95% half-width counts as a violation). Success: no violation in more than 10% of cells.
+* **G-4 (fix).** Mondrian by degree keeps the lowest-bin coverage within 0.02 of 1−α at every β′ ≤ 1 on every graph. Failure is reported with the number of calibration nodes in the bin.
+
+**Decision rule.** Part G is "supported" if G-1 and G-2 hold; G-3 and G-4 are reported either way. A violation of G-2 means the proof or assumption A1 is wrong for the data and the proposition is not used in the paper.
+
+## Part H. Do the findings survive tuning on more seeds and on real graphs? (H-1 to H-8)
+
+*Written before the E6 extension (E6+) and the real-graph tuning run (E6R) were run.* Part E used 3 seeds, so its
+intervals were wide, and it covered only the synthetic graphs. This part repeats E6 with 10 seeds (seeds 3 to 9 added) and
+adds a tuning study on four real graphs.
+
+**Design (E6+).** Exactly the Part E design (h ∈ {0.1, 0.3, 0.7}, four models, 9 configurations of weight decay × dropout,
+selection on validation accuracy, ties by validation NLL), now with seeds 0 to 9.
+
+**Design (E6R).** Cora, CiteSeer, Chameleon (deduplicated), Squirrel (deduplicated); the same four models and the same
+grid; seeds 0 to 4 for MLP, GCN and SAGE and seeds 0 to 2 for GAT (one GAT run on Squirrel takes about 170 CPU seconds, so the full grid with 5 seeds was too costly; this was decided before any E6R run, after timing one job), each a random 20/10/20/50 split (β = 0) as in E4. GAT is therefore reported descriptively, and no prediction below depends on it. For every trained configuration the script also runs
+conformal prediction (APS, α = 0.1, 5 degree bins) with the calibration set re-drawn 20 times under selection β' = 1 (model
+fixed), and records standard and Mondrian coverage overall and in the lowest-degree bin. Selection of the configuration is
+by validation accuracy, applied afterwards in the analysis, never with test data.
+
+**Pre-registered predictions** (10 seeds: statements use the 95% interval of the paired difference over seeds; 5 seeds for
+E6R: sign and size only, and we say so):
+
+* **H-1** (E6-1, re-tested). Tuned GCN confidence minus accuracy is negative at h = 0.1 and h = 0.3, with the 95% interval over
+  10 seeds excluding 0. In Part E this was "weak" and sign-unstable, so a failure here is a live possibility; I expect the
+  effect to be small.
+* **H-2** (E6-2, re-tested). Mean test-accuracy gain from tuning at h = 0.1 is below 0.03 for MLP, GCN and SAGE. GAT is
+  expected to exceed 0.03 (its default was unstable in Part E); this expectation is declared in advance, not a post hoc exemption.
+* **H-3** (E6-3, re-tested). The sign of GCN − MLP accuracy is the same for default and tuned at each h.
+* **H-4** (E6-4, re-tested). At h = 0.7 the tuned GCN has higher temperature-scaled ECE in the lowest-degree bin than in the highest.
+* **H-5** (E6R). On each of the four real graphs the sign of mean GCN − MLP accuracy is the same for the default and tuned configurations.
+* **H-6** (E6R). Tuning raises mean test accuracy by less than 0.03 for every graph and model except GAT.
+* **H-7** (E6R). The sign of (ECE of the lowest-degree bin − ECE of the highest-degree bin) after temperature scaling is the
+  same for default and tuned GCN on at least 3 of 4 graphs.
+* **H-8** (E6R). Tuning does not remove the degree-selection effect on coverage: for the tuned GCN, the mean bin-0 coverage of
+  standard CP at β' = 1 is within 0.01 of the default GCN's on every graph, and on Squirrel it stays at least 0.015 below 0.90.
+
+**Decision rule.** A finding "survives tuning" if its prediction holds; failures are reported as failures. The two parts are
+reported separately, because E6+ changes only the number of seeds, and E6R tests new graphs.
+
+## Part I. Is the finding specific to transductive training? (E10, I-1 to I-5)
+
+*Written before E10 was run.* Every earlier experiment is transductive: the model sees the whole graph, with all labels
+hidden except the training nodes, at training time. A calibration set that is hub-biased is a different matter if the
+model never saw the calibration and test nodes' neighbourhoods. E10 repeats the Part G analysis in an inductive setting.
+
+**Design.** The model is trained on the subgraph induced by the training and validation nodes only (30% of the nodes), with
+early stopping on the validation loss inside that subgraph. At inference the full graph is used; calibration and test nodes
+are new to the model, which is the "simultaneous inductive" setting in which DAPS says its marginal guarantee is kept. Degree
+bins use full-graph degrees, as before. The same random split (β = 0) is also trained transductively with the identical
+configuration, so each inductive result has a paired transductive control. Calibration is then re-drawn under β' ∈ {0, 1, 2}
+(20 draws, model fixed). Graphs: Cora, CiteSeer, Chameleon, Squirrel, DC-CSBM at h = 0.7 with n = 3000, and the same
+generator with n = 20000 (a size check, since no larger real graph could be downloaded: ogbn-arxiv is on snap.stanford.edu and the
+Amazon and Coauthor graphs on github.com both returned HTTP 403 from the build environment, and I did not try to work
+around that). Models: MLP, GCN, GraphSAGE (GAT left out for cost); 5 seeds.
+
+**Pre-registered predictions.**
+
+* **I-1.** In the inductive setting, marginal standard-CP coverage at β' = 0 is within 0.90 ± 0.01 for every graph and model.
+* **I-2.** The sign rule of Part G holds: for cells with |Δc| > 0.02 whose gap at β' ∈ {1, 2} is significant (95% interval over
+  seeds excluding 0), sign(gap) = −sign(Δc) in at least 90% of cells.
+* **I-3.** On Squirrel the mean bin-0 coverage shortfall of standard CP at β' = 1, for GCN and GraphSAGE, is at least 0.015 in
+  the inductive setting as well.
+* **I-4.** Mondrian keeps bin-0 coverage within 0.02 of 0.90 at β' = 1 in every cell with at least 30 bin-0 calibration nodes.
+* **I-5** (descriptive, no threshold). Inductive accuracy of GCN and GraphSAGE is below the transductive control on every graph,
+  because the training graph is sparser. The number of cells in which the sign of Δc differs between the two settings is reported.
+
+**Decision rule.** Predictions that fail are reported as failures. The statement "not specific to transductive splits" is
+claimed only if I-1 to I-4 hold; I-5 is not part of the claim.

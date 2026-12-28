@@ -709,61 +709,61 @@ Coverage of the lowest-degree quintile (and overall), mean over seeds and 20 cal
 
 ## E6: do the findings survive hyperparameter tuning?
 
-DC-CSBM, h ∈ {0.1, 0.3, 0.7}, 3 seeds, grid of weight decay × dropout (9 configurations per run). Selection uses validation data only. Mean over seeds; Δ is tuned (val acc) minus default, paired by seed (3 seeds, so intervals are wide).
+DC-CSBM, h ∈ {0.1, 0.3, 0.7}, 10 seeds, grid of weight decay × dropout (9 configurations per run). Selection uses validation data only. Mean over seeds; Δ is tuned (val acc) minus default, paired by seed (10 seeds).
 
 | h | model | selection | test acc | confidence − acc | ECE (TS) | ECE (TS), lowest-deg bin | ECE (TS), highest-deg bin | Δ acc vs default |
 |---|---|---|---|---|---|---|---|---|
-| 0.1 | gat | default | 0.363 | -0.095 | 0.035 | 0.079 | 0.070 |  |
-| 0.1 | gat | tuned (val acc) | 0.396 | -0.067 | 0.036 | 0.103 | 0.085 | +0.033 ± 0.102 |
-| 0.1 | gat | tuned (val NLL) | 0.399 | -0.034 | 0.032 | 0.106 | 0.083 | +0.036 ± 0.094 |
-| 0.1 | gcn | default | 0.403 | -0.055 | 0.029 | 0.047 | 0.050 |  |
-| 0.1 | gcn | tuned (val acc) | 0.401 | -0.051 | 0.034 | 0.058 | 0.057 | -0.002 ± 0.019 |
-| 0.1 | gcn | tuned (val NLL) | 0.404 | +0.004 | 0.031 | 0.060 | 0.052 | +0.001 ± 0.003 |
-| 0.1 | mlp | default | 0.607 | -0.136 | 0.033 | 0.055 | 0.056 |  |
-| 0.1 | mlp | tuned (val acc) | 0.612 | +0.005 | 0.028 | 0.060 | 0.058 | +0.005 ± 0.005 |
-| 0.1 | mlp | tuned (val NLL) | 0.614 | +0.008 | 0.032 | 0.060 | 0.075 | +0.007 ± 0.014 |
-| 0.1 | sage | default | 0.613 | -0.116 | 0.031 | 0.062 | 0.057 |  |
-| 0.1 | sage | tuned (val acc) | 0.614 | -0.081 | 0.036 | 0.067 | 0.063 | +0.002 ± 0.011 |
-| 0.1 | sage | tuned (val NLL) | 0.614 | +0.053 | 0.030 | 0.063 | 0.059 | +0.002 ± 0.027 |
-| 0.3 | gat | default | 0.476 | -0.158 | 0.041 | 0.088 | 0.088 |  |
-| 0.3 | gat | tuned (val acc) | 0.492 | -0.075 | 0.047 | 0.095 | 0.118 | +0.016 ± 0.093 |
-| 0.3 | gat | tuned (val NLL) | 0.492 | -0.020 | 0.047 | 0.102 | 0.127 | +0.016 ± 0.095 |
-| 0.3 | gcn | default | 0.515 | -0.083 | 0.028 | 0.052 | 0.053 |  |
-| 0.3 | gcn | tuned (val acc) | 0.514 | -0.018 | 0.035 | 0.064 | 0.075 | -0.001 ± 0.014 |
-| 0.3 | gcn | tuned (val NLL) | 0.516 | -0.001 | 0.038 | 0.072 | 0.066 | +0.001 ± 0.019 |
-| 0.3 | mlp | default | 0.607 | -0.136 | 0.033 | 0.053 | 0.059 |  |
-| 0.3 | mlp | tuned (val acc) | 0.612 | +0.005 | 0.028 | 0.060 | 0.063 | +0.005 ± 0.005 |
-| 0.3 | mlp | tuned (val NLL) | 0.614 | +0.008 | 0.032 | 0.060 | 0.077 | +0.007 ± 0.014 |
-| 0.3 | sage | default | 0.618 | -0.122 | 0.030 | 0.056 | 0.079 |  |
-| 0.3 | sage | tuned (val acc) | 0.619 | -0.006 | 0.028 | 0.057 | 0.079 | +0.001 ± 0.003 |
-| 0.3 | sage | tuned (val NLL) | 0.622 | +0.030 | 0.025 | 0.046 | 0.071 | +0.004 ± 0.014 |
-| 0.7 | gat | default | 0.956 | -0.063 | 0.012 | 0.035 | 0.023 |  |
-| 0.7 | gat | tuned (val acc) | 0.953 | -0.055 | 0.016 | 0.039 | 0.024 | -0.003 ± 0.010 |
-| 0.7 | gat | tuned (val NLL) | 0.949 | -0.005 | 0.013 | 0.038 | 0.025 | -0.007 ± 0.002 |
-| 0.7 | gcn | default | 0.954 | -0.014 | 0.014 | 0.031 | 0.009 |  |
-| 0.7 | gcn | tuned (val acc) | 0.955 | -0.078 | 0.013 | 0.035 | 0.010 | +0.002 ± 0.005 |
-| 0.7 | gcn | tuned (val NLL) | 0.954 | -0.010 | 0.013 | 0.028 | 0.009 | +0.000 ± 0.001 |
-| 0.7 | mlp | default | 0.607 | -0.136 | 0.033 | 0.049 | 0.054 |  |
-| 0.7 | mlp | tuned (val acc) | 0.612 | +0.005 | 0.028 | 0.063 | 0.063 | +0.005 ± 0.005 |
-| 0.7 | mlp | tuned (val NLL) | 0.614 | +0.008 | 0.032 | 0.061 | 0.078 | +0.007 ± 0.014 |
-| 0.7 | sage | default | 0.951 | -0.008 | 0.015 | 0.041 | 0.028 |  |
-| 0.7 | sage | tuned (val acc) | 0.953 | -0.066 | 0.013 | 0.043 | 0.027 | +0.002 ± 0.005 |
-| 0.7 | sage | tuned (val NLL) | 0.951 | -0.007 | 0.015 | 0.041 | 0.029 | +0.000 ± 0.001 |
+| 0.1 | gat | default | 0.379 | -0.112 | 0.036 | 0.089 | 0.088 |  |
+| 0.1 | gat | tuned (val acc) | 0.388 | -0.058 | 0.038 | 0.107 | 0.081 | +0.009 ± 0.020 |
+| 0.1 | gat | tuned (val NLL) | 0.391 | -0.019 | 0.036 | 0.108 | 0.087 | +0.013 ± 0.019 |
+| 0.1 | gcn | default | 0.394 | -0.049 | 0.030 | 0.055 | 0.060 |  |
+| 0.1 | gcn | tuned (val acc) | 0.392 | -0.043 | 0.030 | 0.056 | 0.068 | -0.002 ± 0.011 |
+| 0.1 | gcn | tuned (val NLL) | 0.398 | -0.004 | 0.035 | 0.064 | 0.068 | +0.004 ± 0.007 |
+| 0.1 | mlp | default | 0.613 | -0.143 | 0.034 | 0.060 | 0.068 |  |
+| 0.1 | mlp | tuned (val acc) | 0.614 | -0.042 | 0.030 | 0.057 | 0.073 | +0.002 ± 0.004 |
+| 0.1 | mlp | tuned (val NLL) | 0.617 | +0.005 | 0.029 | 0.059 | 0.072 | +0.004 ± 0.005 |
+| 0.1 | sage | default | 0.620 | -0.125 | 0.032 | 0.065 | 0.076 |  |
+| 0.1 | sage | tuned (val acc) | 0.624 | -0.075 | 0.036 | 0.063 | 0.073 | +0.004 ± 0.005 |
+| 0.1 | sage | tuned (val NLL) | 0.626 | +0.022 | 0.034 | 0.056 | 0.062 | +0.005 ± 0.006 |
+| 0.3 | gat | default | 0.490 | -0.182 | 0.045 | 0.101 | 0.124 |  |
+| 0.3 | gat | tuned (val acc) | 0.501 | -0.123 | 0.052 | 0.109 | 0.139 | +0.011 ± 0.015 |
+| 0.3 | gat | tuned (val NLL) | 0.498 | -0.049 | 0.055 | 0.109 | 0.146 | +0.008 ± 0.017 |
+| 0.3 | gcn | default | 0.521 | -0.093 | 0.031 | 0.061 | 0.073 |  |
+| 0.3 | gcn | tuned (val acc) | 0.523 | -0.044 | 0.032 | 0.064 | 0.081 | +0.002 ± 0.004 |
+| 0.3 | gcn | tuned (val NLL) | 0.522 | +0.003 | 0.037 | 0.074 | 0.083 | +0.001 ± 0.005 |
+| 0.3 | mlp | default | 0.613 | -0.143 | 0.034 | 0.060 | 0.069 |  |
+| 0.3 | mlp | tuned (val acc) | 0.614 | -0.042 | 0.030 | 0.058 | 0.074 | +0.002 ± 0.004 |
+| 0.3 | mlp | tuned (val NLL) | 0.617 | +0.005 | 0.029 | 0.060 | 0.073 | +0.004 ± 0.005 |
+| 0.3 | sage | default | 0.621 | -0.125 | 0.033 | 0.063 | 0.087 |  |
+| 0.3 | sage | tuned (val acc) | 0.622 | -0.036 | 0.032 | 0.064 | 0.086 | +0.002 ± 0.005 |
+| 0.3 | sage | tuned (val NLL) | 0.626 | +0.022 | 0.032 | 0.056 | 0.078 | +0.005 ± 0.006 |
+| 0.7 | gat | default | 0.959 | -0.069 | 0.015 | 0.046 | 0.021 |  |
+| 0.7 | gat | tuned (val acc) | 0.955 | -0.046 | 0.018 | 0.050 | 0.022 | -0.004 ± 0.003 |
+| 0.7 | gat | tuned (val NLL) | 0.952 | -0.008 | 0.016 | 0.047 | 0.023 | -0.007 ± 0.001 |
+| 0.7 | gcn | default | 0.958 | -0.020 | 0.011 | 0.036 | 0.009 |  |
+| 0.7 | gcn | tuned (val acc) | 0.957 | -0.061 | 0.012 | 0.038 | 0.008 | -0.001 ± 0.003 |
+| 0.7 | gcn | tuned (val NLL) | 0.956 | -0.009 | 0.012 | 0.036 | 0.008 | -0.002 ± 0.002 |
+| 0.7 | mlp | default | 0.613 | -0.143 | 0.034 | 0.059 | 0.068 |  |
+| 0.7 | mlp | tuned (val acc) | 0.614 | -0.042 | 0.030 | 0.058 | 0.078 | +0.002 ± 0.004 |
+| 0.7 | mlp | tuned (val NLL) | 0.617 | +0.005 | 0.029 | 0.059 | 0.076 | +0.004 ± 0.005 |
+| 0.7 | sage | default | 0.951 | -0.016 | 0.015 | 0.052 | 0.024 |  |
+| 0.7 | sage | tuned (val acc) | 0.953 | -0.089 | 0.014 | 0.050 | 0.023 | +0.002 ± 0.002 |
+| 0.7 | sage | tuned (val NLL) | 0.951 | -0.014 | 0.014 | 0.052 | 0.023 | -0.000 ± 0.001 |
 
 ### Pre-registered predictions
 
-E6-1. GCN, h = 0.1: tuned confidence − accuracy = -0.051 (per seed +0.009, -0.082, -0.080).
-E6-1. GCN, h = 0.3: tuned confidence − accuracy = -0.018 (per seed +0.050, -0.100, -0.005).
-E6-2. mlp, h = 0.1: accuracy gain from tuning = +0.005 (max over seeds +0.007).
-E6-2. gcn, h = 0.1: accuracy gain from tuning = -0.002 (max over seeds +0.003).
-E6-2. sage, h = 0.1: accuracy gain from tuning = +0.002 (max over seeds +0.005).
-E6-2. gat, h = 0.1: accuracy gain from tuning = +0.033 (max over seeds +0.079).
-E6-3. h = 0.1, default: GCN − MLP accuracy = -0.204.
-E6-3. h = 0.1, tuned: GCN − MLP accuracy = -0.211.
+E6-1. GCN, h = 0.1: tuned confidence − accuracy = -0.043 (per seed -0.068, +0.009, -0.018, -0.001, -0.082, -0.080, -0.077, -0.017, +0.002, -0.094).
+E6-1. GCN, h = 0.3: tuned confidence − accuracy = -0.044 (per seed +0.050, -0.061, -0.006, -0.092, -0.100, -0.124, -0.075, -0.005, -0.001, -0.024).
+E6-2. mlp, h = 0.1: accuracy gain from tuning = +0.002 (max over seeds +0.016).
+E6-2. gcn, h = 0.1: accuracy gain from tuning = -0.002 (max over seeds +0.019).
+E6-2. sage, h = 0.1: accuracy gain from tuning = +0.004 (max over seeds +0.017).
+E6-2. gat, h = 0.1: accuracy gain from tuning = +0.009 (max over seeds +0.079).
+E6-3. h = 0.1, default: GCN − MLP accuracy = -0.219.
+E6-3. h = 0.1, tuned: GCN − MLP accuracy = -0.223.
 E6-3. h = 0.3, default: GCN − MLP accuracy = -0.092.
-E6-3. h = 0.3, tuned: GCN − MLP accuracy = -0.098.
-E6-3. h = 0.7, default: GCN − MLP accuracy = +0.347.
-E6-3. h = 0.7, tuned: GCN − MLP accuracy = +0.344.
-E6-4. GCN, h = 0.7, tuned: ECE (TS) lowest-degree bin 0.035 vs highest-degree bin 0.010.
+E6-3. h = 0.3, tuned: GCN − MLP accuracy = -0.092.
+E6-3. h = 0.7, default: GCN − MLP accuracy = +0.345.
+E6-3. h = 0.7, tuned: GCN − MLP accuracy = +0.342.
+E6-4. GCN, h = 0.7, tuned: ECE (TS) lowest-degree bin 0.038 vs highest-degree bin 0.008.
 
-Chosen configurations (val acc), count over runs: wd 5e-05 / dropout 0.2: 11; wd 5e-05 / dropout 0.5: 6; wd 5e-05 / dropout 0.8: 1; wd 0.0005 / dropout 0.2: 2; wd 0.0005 / dropout 0.5: 2; wd 0.0005 / dropout 0.8: 1; wd 0.005 / dropout 0.2: 7; wd 0.005 / dropout 0.5: 5; wd 0.005 / dropout 0.8: 1
+Chosen configurations (val acc), count over runs: wd 5e-05 / dropout 0.2: 25; wd 5e-05 / dropout 0.5: 25; wd 5e-05 / dropout 0.8: 3; wd 0.0005 / dropout 0.2: 7; wd 0.0005 / dropout 0.5: 10; wd 0.0005 / dropout 0.8: 5; wd 0.005 / dropout 0.2: 26; wd 0.005 / dropout 0.5: 17; wd 0.005 / dropout 0.8: 2
