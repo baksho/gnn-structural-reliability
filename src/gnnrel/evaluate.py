@@ -47,13 +47,15 @@ def point_metrics(data: GraphData, split: Split, logits: torch.Tensor, n_bins: i
 def conformal_suite(data: GraphData, split: Split, logits: torch.Tensor, alpha: float = 0.1,
                     n_bins: int = 5, score: str = "aps", daps_lambda: float = 0.5,
                     methods=METHODS, n_resamples: int = 0, seed: int = 0,
-                    beta: float = 0.0) -> list[dict]:
+                    beta: float = 0.0, probs: torch.Tensor | None = None) -> list[dict]:
     """Run every conformal method. If ``n_resamples`` > 0, the calibration and test
     nodes are pooled and re-split that many times with the model held fixed:
     uniformly if beta = 0, or with the hub-biased rule P ∝ (deg+1)^beta otherwise.
-    If ``n_resamples`` = 0, the given split is used as is."""
+    If ``n_resamples`` = 0, the given split is used as is.
+    ``probs`` replaces the default temperature-scaled probabilities (used to test other calibrators)."""
     gen = torch.Generator().manual_seed(seed)
-    probs, _ = calibrate(logits, data.y, split.val)
+    if probs is None:
+        probs, _ = calibrate(logits, data.y, split.val)
     groups = degree_bins(data.deg, n_bins)
     S = score_matrix(probs, score, gen)
     S_daps = diffuse_scores(S, data.edge_index, daps_lambda)
