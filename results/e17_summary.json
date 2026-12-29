@@ -1,0 +1,38 @@
+{
+ "tiers": {
+  "sel": "tiers",
+  "n": {
+   "train": 196615,
+   "valid": 39323,
+   "test": 2213091
+  },
+  "mean_logdeg": {
+   "train": 4.711622671567565,
+   "valid": 4.161794522243099,
+   "test": 2.992315826566715
+  },
+  "median_deg": {
+   "train": 113.0,
+   "valid": 75.0,
+   "test": 21.0
+  },
+  "class_prior_tv": 0.16567139327526093
+ },
+ "O1": true,
+ "O2": true,
+ "O3": {
+  "directions": {
+   "mlp": "above",
+   "sgc": "below"
+  },
+  "agreed": false
+ },
+ "O4": {
+  "ef": {
+   "mlp": -0.02179502803866007,
+   "sgc": 0.2200829157496994
+  },
+  "agreed": true
+ },
+ "O5": true
+}
