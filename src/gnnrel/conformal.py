@@ -26,6 +26,12 @@ degwindow : degree-window conformal. For a test node the threshold is the confor
             Under selection that depends on degree only, calibration and test nodes of (nearly) equal degree are
             exchangeable, so the window threshold targets coverage at each degree without bins. Not exactly valid in
             finite samples: the guarantee is approximate and checked empirically (THEORY Part L).
+rlcp      : randomized localized conformal prediction (Hore and Barber 2023, Section 3), unsmoothed, with x = log(1 + degree)
+            and a Gaussian kernel. Each test node draws its own centre x~ ~ N(x_test, h^2); calibration node i gets weight
+            exp(-(x~ - x_i)^2 / 2h^2) and the test node itself exp(-(x~ - x_test)^2 / 2h^2) at +infinity; the threshold is
+            the (1 - alpha) quantile of that weighted distribution. Marginally valid under exchangeability for any h
+            (conservative without their smoothing step) and approximately locally valid. The bandwidth is set from degrees
+            only so that the effective sample size of the weights equals the degwindow window size (THEORY Part N).
 daps      : diffusion-adaptive scores (Zargarbashi et al., ICML 2023): scores are
             smoothed over the graph, S <- (1-l) S + l D^-1 A S, then standard split
             conformal is applied. Valid under exchangeability (the diffusion is a
@@ -182,6 +188,79 @@ def window_quantiles(cal_s: torch.Tensor, cal_deg: torch.Tensor, test_deg: torch
     return q_u[inv]
 
 
+
+def _ess_low(h: float, cal_x: torch.Tensor, probe_x: torch.Tensor, z: torch.Tensor, q: float = 0.10) -> float:
+    """q-quantile over probe nodes of the effective sample size (sum w)^2 / sum w^2 of their calibration weights."""
+    xt = probe_x + h * z
+    w = torch.exp(-((xt.view(-1, 1) - cal_x.view(1, -1)) ** 2) / (2 * h * h))
+    ess = (w.sum(1) ** 2) / (w ** 2).sum(1).clamp(min=1e-300)
+    return torch.quantile(ess, q).item()
+
+
+def rlcp_bandwidth(cal_x: torch.Tensor, test_x: torch.Tensor, target: float, gen: torch.Generator | None = None,
+                   n_probe: int = 200, q: float = 0.10) -> float:
+    """Smallest bandwidth h (in log(1 + degree) units) at which at least a share 1 - q of ``n_probe`` random test nodes,
+    each with its own random centre, has calibration-weight effective sample size (sum w)^2 / sum w^2 >= ``target``.
+    Uses degrees only. A rule on the mean effective sample size collapses to h -> 0 when many nodes share one degree
+    (a tied node already has hundreds of equal-degree neighbours), leaving the rare high degrees with no weight at all;
+    a low quantile asks that nearly every node, rare degrees included, has enough calibration data.
+    Bisection on log h (the quantile increases with h)."""
+    n_probe = min(n_probe, test_x.numel())
+    idx = torch.randperm(test_x.numel(), generator=gen)[:n_probe]
+    probe = test_x[idx].double()
+    z = torch.randn(n_probe, generator=gen, dtype=torch.double)
+    cx = cal_x.double()
+    lo, hi = math.log(1e-3), math.log(20.0)
+    for _ in range(40):
+        mid = 0.5 * (lo + hi)
+        if _ess_low(math.exp(mid), cx, probe, z, q) < target:
+            lo = mid
+        else:
+            hi = mid
+    return math.exp(0.5 * (lo + hi))
+
+
+def rlcp_thresholds(cal_s: torch.Tensor, cal_deg: torch.Tensor, test_deg: torch.Tensor, alpha: float,
+                    h: float | None = None, k: int | None = None, gen: torch.Generator | None = None,
+                    grid: int | None = 1024) -> torch.Tensor:
+    """Per-test-node RLCP threshold (see module docstring). ``grid=None`` evaluates the weights exactly for every test
+    node (chunked); an integer snaps each random centre to that many equally spaced values for the *calibration*
+    weights only (the test node's own weight stays exact), which makes the cost independent of the test-set size."""
+    n = cal_s.numel()
+    cx, tx = torch.log1p(cal_deg.double()), torch.log1p(test_deg.double())
+    k = window_size(n) if k is None else k
+    if h is None:
+        h = rlcp_bandwidth(cx, tx, float(k), gen)
+    xc = tx + h * torch.randn(tx.numel(), generator=gen, dtype=torch.double)       # random centres
+    wt = torch.exp(-((xc - tx) ** 2) / (2 * h * h))                                 # test node's own weight
+    s, order = cal_s.double().sort()
+    xs = cx[order]
+    out = torch.full((tx.numel(),), float("inf"), dtype=torch.double)
+    if grid is None:
+        step = max(1, int(2e7 // max(n, 1)))
+        for a in range(0, tx.numel(), step):
+            sl = slice(a, a + step)
+            cs = torch.exp(-((xc[sl].view(-1, 1) - xs.view(1, -1)) ** 2) / (2 * h * h)).cumsum(1)
+            target = (1 - alpha) * (cs[:, -1] + wt[sl])
+            ok = cs[:, -1] >= target
+            idx = (cs >= target.view(-1, 1)).int().argmax(1)
+            out[sl] = torch.where(ok, s[idx], out[sl])
+        return out.float()
+    lo, hi = float(xc.min()) - 1e-9, float(xc.max()) + 1e-9
+    grid = int(min(4096, max(grid, 4 * (hi - lo) / h)))        # spacing at most h / 4
+    gx = torch.linspace(lo, hi, grid, dtype=torch.double)
+    cg = torch.exp(-((gx.view(-1, 1) - xs.view(1, -1)) ** 2) / (2 * h * h)).cumsum(1)          # [grid, n]
+    Wg = cg[:, -1]
+    gi = ((xc - lo) / (hi - lo) * (grid - 1)).round().long().clamp(0, grid - 1)
+    off = float(Wg.max()) + 1.0
+    flat = (cg + off * torch.arange(grid, dtype=torch.double).view(-1, 1)).reshape(-1)
+    target = (1 - alpha) * (Wg[gi] + wt)
+    pos = torch.searchsorted(flat, target + off * gi.double())
+    col = pos - gi * n
+    ok = (target <= Wg[gi]) & (col < n)
+    out[ok] = s[col[ok].clamp(max=n - 1)]
+    return out.float()
+
 # ------------------------------------------------------------------ methods
 METHODS = ("standard", "daps", "mondrian", "weighted", "weighted_fine", "mondrian_weighted")
 
@@ -212,6 +291,11 @@ def predict_sets(S: torch.Tensor, y: torch.Tensor, calib: torch.Tensor, test: to
         if deg is None:
             raise ValueError("degwindow needs deg")
         q = window_quantiles(cal_s, deg[calib], deg[test], alpha, k_window, gen)
+        return S[test] <= q.view(-1, 1)
+    if method == "rlcp":
+        if deg is None:
+            raise ValueError("rlcp needs deg")
+        q = rlcp_thresholds(cal_s, deg[calib], deg[test], alpha, k=k_window, gen=gen)
         return S[test] <= q.view(-1, 1)
     if method == "weighted_fine":
         if deg is None:
