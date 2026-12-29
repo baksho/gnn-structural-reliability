@@ -3,7 +3,7 @@
 [![tests](https://github.com/baksho/gnn-structural-reliability/actions/workflows/ci.yml/badge.svg)](https://github.com/baksho/gnn-structural-reliability/actions/workflows/ci.yml)
 ![python](https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white)
 ![pytorch](https://img.shields.io/badge/PyTorch-from%20scratch-EE4C2C?logo=pytorch&logoColor=white)
-![tests](https://img.shields.io/badge/tests-68%20passing-brightgreen)
+![tests](https://img.shields.io/badge/tests-72%20passing-brightgreen)
 ![preregistered](https://img.shields.io/badge/predictions-pre--registered-blue)
 [![license](https://img.shields.io/badge/license-MIT-yellow.svg)](LICENSE)
 
@@ -114,7 +114,7 @@ Setup at a glance:
 
 ### Engineering
 
-* **68 tests** ([tests/](tests)):
+* **72 tests** ([tests/](tests)):
   * every layer is **numerically identical to PyTorch Geometric** with copied weights (GCN, SAGE, GAT with 1–4 heads, concat and mean), including graphs with isolated nodes;
   * the sparse-feature path equals the dense path in outputs and gradients;
   * the **statistical guarantees are checked empirically**: marginal coverage and its upper bound over 200 draws, Mondrian group-conditional coverage, weighted CP under a known covariate shift, and within-group re-weighting;
@@ -146,7 +146,7 @@ experiments/
   cagcn_sensitivity.py    E7b: CaGCN learning rate / epochs / dropout
   parity_diagnostic.py    E5b: linear read-out of the propagation operator (post hoc)
   analyze.py              tables + figures
-tests/                    68 tests (see Engineering)
+tests/                    72 tests (see Engineering)
 results/                  summary.md, per-experiment CSVs, raw/*.jsonl.gz
 figures/                  PNG figures
 docs/THEORY.md            derivations, experiment and prediction registers, pre-registered predictions
