@@ -1,0 +1,609 @@
+{
+ "reproduction": {
+  "standard": 2.9351104435804132e-08,
+  "control": 2.9741249019110683e-08
+ },
+ "P1": true,
+ "P2": true,
+ "P3": false,
+ "P4": false,
+ "P5": false,
+ "calibration": {
+  "T": {
+   "mlp": 0.9333,
+   "sgc": 1.0137
+  },
+  "T_val": {
+   "mlp": 0.978,
+   "sgc": 1.0865
+  },
+  "T_tail": {
+   "mlp": 1.6108,
+   "sgc": 2.0786
+  },
+  "ks_val": {
+   "mlp": 0.0093,
+   "sgc": 0.0126
+  },
+  "ks_tail": {
+   "mlp": 0.1104,
+   "sgc": 0.1281
+  },
+  "ece_heldout_train": {
+   "mlp": 0.0222,
+   "sgc": 0.0203
+  },
+  "ece_val": {
+   "mlp": 0.0131,
+   "sgc": 0.024
+  },
+  "ece_tail": {
+   "mlp": 0.0808,
+   "sgc": 0.1178
+  },
+  "acc_val": {
+   "mlp": 0.7546,
+   "sgc": 0.8454
+  },
+  "acc_tail": {
+   "mlp": 0.609,
+   "sgc": 0.6472
+  },
+  "conf_val": {
+   "mlp": 0.7485,
+   "sgc": 0.8388
+  },
+  "conf_tail": {
+   "mlp": 0.6898,
+   "sgc": 0.765
+  },
+  "tv_class": {
+   "mlp": 0.1657,
+   "sgc": 0.1657
+  }
+ },
+ "table": [
+  {
+   "model": "mlp",
+   "method": "standard CP (best-seller calibration)",
+   "cov": 0.8013,
+   "cov_p5": 0.7928,
+   "cov_p95": 0.8102,
+   "size": 3.54,
+   "full": 0.0,
+   "draws": 60
+  },
+  {
+   "model": "mlp",
+   "method": "classwise CP",
+   "cov": 0.8877,
+   "cov_p5": 0.8761,
+   "cov_p95": 0.896,
+   "size": 30.601,
+   "full": 0.0001,
+   "draws": 60
+  },
+  {
+   "model": "mlp",
+   "method": "label-shift weighting (oracle test class mix)",
+   "cov": 0.8621,
+   "cov_p5": 0.8527,
+   "cov_p95": 0.8739,
+   "size": 4.9093,
+   "full": 0.0,
+   "draws": 60
+  },
+  {
+   "model": "mlp",
+   "method": "covariate weighting, MLP on features + degree",
+   "cov": 0.8412,
+   "cov_p5": 0.7488,
+   "cov_p95": 0.9408,
+   "size": 5.4194,
+   "full": 0.0078,
+   "draws": 60
+  },
+  {
+   "model": "mlp",
+   "method": "covariate weighting, MLP on confidence summaries",
+   "cov": 0.7995,
+   "cov_p5": 0.7831,
+   "cov_p95": 0.8149,
+   "size": 3.5197,
+   "full": 0.0,
+   "draws": 60
+  },
+  {
+   "model": "mlp",
+   "method": "standard CP, 50 random test-tier labels",
+   "cov": 0.903,
+   "cov_p5": 0.8247,
+   "cov_p95": 0.9628,
+   "size": 8.0677,
+   "full": 0.0017,
+   "draws": 60
+  },
+  {
+   "model": "mlp",
+   "method": "standard CP, 100 random test-tier labels",
+   "cov": 0.8948,
+   "cov_p5": 0.847,
+   "cov_p95": 0.9336,
+   "size": 6.5865,
+   "full": 0.0,
+   "draws": 60
+  },
+  {
+   "model": "mlp",
+   "method": "standard CP, 200 random test-tier labels",
+   "cov": 0.8964,
+   "cov_p5": 0.8607,
+   "cov_p95": 0.9257,
+   "size": 6.4902,
+   "full": 0.0,
+   "draws": 60
+  },
+  {
+   "model": "mlp",
+   "method": "standard CP, 500 random test-tier labels",
+   "cov": 0.9015,
+   "cov_p5": 0.88,
+   "cov_p95": 0.9215,
+   "size": 6.6178,
+   "full": 0.0,
+   "draws": 60
+  },
+  {
+   "model": "mlp",
+   "method": "standard CP, 1000 random test-tier labels",
+   "cov": 0.9013,
+   "cov_p5": 0.8858,
+   "cov_p95": 0.9155,
+   "size": 6.5728,
+   "full": 0.0,
+   "draws": 60
+  },
+  {
+   "model": "mlp",
+   "method": "standard CP, 5000 random test-tier labels",
+   "cov": 0.901,
+   "cov_p5": 0.8952,
+   "cov_p95": 0.9091,
+   "size": 6.5176,
+   "full": 0.0,
+   "draws": 60
+  },
+  {
+   "model": "sgc",
+   "method": "standard CP (best-seller calibration)",
+   "cov": 0.7791,
+   "cov_p5": 0.7722,
+   "cov_p95": 0.7875,
+   "size": 2.6943,
+   "full": 0.0,
+   "draws": 60
+  },
+  {
+   "model": "sgc",
+   "method": "classwise CP",
+   "cov": 0.8446,
+   "cov_p5": 0.8349,
+   "cov_p95": 0.8529,
+   "size": 29.0042,
+   "full": 0.0,
+   "draws": 60
+  },
+  {
+   "model": "sgc",
+   "method": "label-shift weighting (oracle test class mix)",
+   "cov": 0.8189,
+   "cov_p5": 0.8062,
+   "cov_p95": 0.829,
+   "size": 3.5009,
+   "full": 0.0,
+   "draws": 60
+  },
+  {
+   "model": "sgc",
+   "method": "covariate weighting, MLP on features + degree",
+   "cov": 0.9465,
+   "cov_p5": 0.8923,
+   "cov_p95": 0.9946,
+   "size": 24.2602,
+   "full": 0.1332,
+   "draws": 60
+  },
+  {
+   "model": "sgc",
+   "method": "covariate weighting, MLP on confidence summaries",
+   "cov": 0.8117,
+   "cov_p5": 0.7947,
+   "cov_p95": 0.8257,
+   "size": 3.3353,
+   "full": 0.0,
+   "draws": 60
+  },
+  {
+   "model": "sgc",
+   "method": "standard CP, 50 random test-tier labels",
+   "cov": 0.8965,
+   "cov_p5": 0.8213,
+   "cov_p95": 0.9535,
+   "size": 11.3976,
+   "full": 0.0081,
+   "draws": 60
+  },
+  {
+   "model": "sgc",
+   "method": "standard CP, 100 random test-tier labels",
+   "cov": 0.891,
+   "cov_p5": 0.8439,
+   "cov_p95": 0.9332,
+   "size": 9.1556,
+   "full": 0.0003,
+   "draws": 60
+  },
+  {
+   "model": "sgc",
+   "method": "standard CP, 200 random test-tier labels",
+   "cov": 0.8953,
+   "cov_p5": 0.8585,
+   "cov_p95": 0.926,
+   "size": 8.9938,
+   "full": 0.0,
+   "draws": 60
+  },
+  {
+   "model": "sgc",
+   "method": "standard CP, 500 random test-tier labels",
+   "cov": 0.899,
+   "cov_p5": 0.8765,
+   "cov_p95": 0.9139,
+   "size": 9.1473,
+   "full": 0.0,
+   "draws": 60
+  },
+  {
+   "model": "sgc",
+   "method": "standard CP, 1000 random test-tier labels",
+   "cov": 0.9008,
+   "cov_p5": 0.8837,
+   "cov_p95": 0.9143,
+   "size": 9.2982,
+   "full": 0.0,
+   "draws": 60
+  },
+  {
+   "model": "sgc",
+   "method": "standard CP, 5000 random test-tier labels",
+   "cov": 0.9003,
+   "cov_p5": 0.8933,
+   "cov_p95": 0.9086,
+   "size": 9.067,
+   "full": 0.0,
+   "draws": 60
+  }
+ ],
+ "per_class": [
+  {
+   "model": "mlp",
+   "classes": 34,
+   "below_085": 0.676,
+   "min_cov": 0.0,
+   "max_cov": 0.925,
+   "corr_shortfall_vs_accuracy_drop": -0.511
+  },
+  {
+   "model": "sgc",
+   "classes": 34,
+   "below_085": 0.853,
+   "min_cov": 0.0,
+   "max_cov": 0.917,
+   "corr_shortfall_vs_accuracy_drop": -0.291
+  }
+ ],
+ "e18b": [
+  {
+   "model": "mlp",
+   "m": 100,
+   "method": "all m labels on the threshold (T from the training tier)",
+   "cov": 0.8956,
+   "cov_p5": 0.8525,
+   "cov_sd": 0.0291,
+   "size": 6.6341,
+   "T": NaN,
+   "draws": 60
+  },
+  {
+   "model": "mlp",
+   "m": 100,
+   "method": "m/2 labels on the threshold, no recalibration",
+   "cov": 0.8863,
+   "cov_p5": 0.7831,
+   "cov_sd": 0.0505,
+   "size": 6.7634,
+   "T": NaN,
+   "draws": 60
+  },
+  {
+   "model": "mlp",
+   "m": 100,
+   "method": "m/2 labels fit T, m/2 set the threshold",
+   "cov": 0.8843,
+   "cov_p5": 0.7792,
+   "cov_sd": 0.0515,
+   "size": 7.5054,
+   "T": 1.5767,
+   "draws": 60
+  },
+  {
+   "model": "mlp",
+   "m": 200,
+   "method": "all m labels on the threshold (T from the training tier)",
+   "cov": 0.8964,
+   "cov_p5": 0.8586,
+   "cov_sd": 0.0227,
+   "size": 6.4995,
+   "T": NaN,
+   "draws": 60
+  },
+  {
+   "model": "mlp",
+   "m": 200,
+   "method": "m/2 labels on the threshold, no recalibration",
+   "cov": 0.9038,
+   "cov_p5": 0.8595,
+   "cov_sd": 0.0303,
+   "size": 7.1291,
+   "T": NaN,
+   "draws": 60
+  },
+  {
+   "model": "mlp",
+   "m": 200,
+   "method": "m/2 labels fit T, m/2 set the threshold",
+   "cov": 0.9012,
+   "cov_p5": 0.857,
+   "cov_sd": 0.0324,
+   "size": 7.907,
+   "T": 1.523,
+   "draws": 60
+  },
+  {
+   "model": "mlp",
+   "m": 500,
+   "method": "all m labels on the threshold (T from the training tier)",
+   "cov": 0.9017,
+   "cov_p5": 0.8804,
+   "cov_sd": 0.0121,
+   "size": 6.6313,
+   "T": NaN,
+   "draws": 60
+  },
+  {
+   "model": "mlp",
+   "m": 500,
+   "method": "m/2 labels on the threshold, no recalibration",
+   "cov": 0.9045,
+   "cov_p5": 0.8775,
+   "cov_sd": 0.0164,
+   "size": 6.8685,
+   "T": NaN,
+   "draws": 60
+  },
+  {
+   "model": "mlp",
+   "m": 500,
+   "method": "m/2 labels fit T, m/2 set the threshold",
+   "cov": 0.9022,
+   "cov_p5": 0.8677,
+   "cov_sd": 0.018,
+   "size": 7.7283,
+   "T": 1.5756,
+   "draws": 60
+  },
+  {
+   "model": "mlp",
+   "m": 1000,
+   "method": "all m labels on the threshold (T from the training tier)",
+   "cov": 0.9014,
+   "cov_p5": 0.8844,
+   "cov_sd": 0.0093,
+   "size": 6.573,
+   "T": NaN,
+   "draws": 60
+  },
+  {
+   "model": "mlp",
+   "m": 1000,
+   "method": "m/2 labels on the threshold, no recalibration",
+   "cov": 0.9011,
+   "cov_p5": 0.8757,
+   "cov_sd": 0.0149,
+   "size": 6.6287,
+   "T": NaN,
+   "draws": 60
+  },
+  {
+   "model": "mlp",
+   "m": 1000,
+   "method": "m/2 labels fit T, m/2 set the threshold",
+   "cov": 0.9014,
+   "cov_p5": 0.8764,
+   "cov_sd": 0.0137,
+   "size": 7.666,
+   "T": 1.6133,
+   "draws": 60
+  },
+  {
+   "model": "sgc",
+   "m": 100,
+   "method": "all m labels on the threshold (T from the training tier)",
+   "cov": 0.892,
+   "cov_p5": 0.8457,
+   "cov_sd": 0.0282,
+   "size": 9.2013,
+   "T": NaN,
+   "draws": 60
+  },
+  {
+   "model": "sgc",
+   "m": 100,
+   "method": "m/2 labels on the threshold, no recalibration",
+   "cov": 0.8907,
+   "cov_p5": 0.8297,
+   "cov_sd": 0.0391,
+   "size": 10.2798,
+   "T": NaN,
+   "draws": 60
+  },
+  {
+   "model": "sgc",
+   "m": 100,
+   "method": "m/2 labels fit T, m/2 set the threshold",
+   "cov": 0.8909,
+   "cov_p5": 0.8112,
+   "cov_sd": 0.0431,
+   "size": 12.2311,
+   "T": 2.0143,
+   "draws": 60
+  },
+  {
+   "model": "sgc",
+   "m": 200,
+   "method": "all m labels on the threshold (T from the training tier)",
+   "cov": 0.897,
+   "cov_p5": 0.8602,
+   "cov_sd": 0.0188,
+   "size": 9.1806,
+   "T": NaN,
+   "draws": 60
+  },
+  {
+   "model": "sgc",
+   "m": 200,
+   "method": "m/2 labels on the threshold, no recalibration",
+   "cov": 0.8991,
+   "cov_p5": 0.8409,
+   "cov_sd": 0.0334,
+   "size": 10.726,
+   "T": NaN,
+   "draws": 60
+  },
+  {
+   "model": "sgc",
+   "m": 200,
+   "method": "m/2 labels fit T, m/2 set the threshold",
+   "cov": 0.9055,
+   "cov_p5": 0.8652,
+   "cov_sd": 0.0267,
+   "size": 13.1367,
+   "T": 2.0171,
+   "draws": 60
+  },
+  {
+   "model": "sgc",
+   "m": 500,
+   "method": "all m labels on the threshold (T from the training tier)",
+   "cov": 0.8998,
+   "cov_p5": 0.8762,
+   "cov_sd": 0.0121,
+   "size": 9.2448,
+   "T": NaN,
+   "draws": 60
+  },
+  {
+   "model": "sgc",
+   "m": 500,
+   "method": "m/2 labels on the threshold, no recalibration",
+   "cov": 0.9003,
+   "cov_p5": 0.8704,
+   "cov_sd": 0.0219,
+   "size": 9.9659,
+   "T": NaN,
+   "draws": 60
+  },
+  {
+   "model": "sgc",
+   "m": 500,
+   "method": "m/2 labels fit T, m/2 set the threshold",
+   "cov": 0.9006,
+   "cov_p5": 0.8686,
+   "cov_sd": 0.0207,
+   "size": 11.9201,
+   "T": 2.0493,
+   "draws": 60
+  },
+  {
+   "model": "sgc",
+   "m": 1000,
+   "method": "all m labels on the threshold (T from the training tier)",
+   "cov": 0.9007,
+   "cov_p5": 0.8851,
+   "cov_sd": 0.0089,
+   "size": 9.2722,
+   "T": NaN,
+   "draws": 60
+  },
+  {
+   "model": "sgc",
+   "m": 1000,
+   "method": "m/2 labels on the threshold, no recalibration",
+   "cov": 0.9026,
+   "cov_p5": 0.8793,
+   "cov_sd": 0.0138,
+   "size": 9.8363,
+   "T": NaN,
+   "draws": 60
+  },
+  {
+   "model": "sgc",
+   "m": 1000,
+   "method": "m/2 labels fit T, m/2 set the threshold",
+   "cov": 0.9034,
+   "cov_p5": 0.8825,
+   "cov_sd": 0.0136,
+   "size": 12.0036,
+   "T": 2.1069,
+   "draws": 60
+  }
+ ],
+ "e18c": [
+  {
+   "model": "mlp",
+   "method": "standard CP",
+   "cov": 0.8021,
+   "cov_p5": 0.7928,
+   "size": 3.5565,
+   "classes_on_fallback": 24.7333,
+   "draws": 60
+  },
+  {
+   "model": "mlp",
+   "method": "classwise CP, standard threshold for classes with < 9 calibration nodes",
+   "cov": 0.8521,
+   "cov_p5": 0.8371,
+   "size": 5.9451,
+   "classes_on_fallback": 24.7333,
+   "draws": 60
+  },
+  {
+   "model": "sgc",
+   "method": "standard CP",
+   "cov": 0.78,
+   "cov_p5": 0.7709,
+   "size": 2.7178,
+   "classes_on_fallback": 24.7333,
+   "draws": 60
+  },
+  {
+   "model": "sgc",
+   "method": "classwise CP, standard threshold for classes with < 9 calibration nodes",
+   "cov": 0.81,
+   "cov_p5": 0.7969,
+   "size": 4.3592,
+   "classes_on_fallback": 24.7333,
+   "draws": 60
+  }
+ ]
+}
