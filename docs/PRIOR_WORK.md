@@ -12,6 +12,9 @@ Written 28 Dec 2026. Every statement about a paper below comes from its text, wh
 | CondSR, Akansha ([arXiv:2405.11968](https://arxiv.org/abs/2405.11968), v3) | full extracted text | how the biased data are generated, the evaluation protocol, the method section skimmed; the rest searched |
 | GLocalCP, Xu and Lu ([arXiv:2611.04066](https://arxiv.org/abs/2611.04066)) | full extracted text | abstract, introduction, experiment section, related work read; the rest searched for degree and selection terms |
 | Lunde, validity of conformal prediction for network data under non-uniform sampling ([arXiv:2306.07252](https://arxiv.org/abs/2306.07252)) | pages 1 to 4, 6, 8 to 10, 12 to 14, 17 to 22 | problem setup, theorems 3.1, 3.2 and 4.1 statements, experiments, discussion |
+| Hore and Barber, *Conformal prediction with local weights: randomization enables robust guarantees* (RLCP, [arXiv:2310.07850](https://arxiv.org/abs/2310.07850)) | full text, retrieved through alphaXiv | the method (kernel-localised weights with a randomised localisation point), the marginal guarantee and the relaxed local-coverage guarantee, the covariate-shift robustness statement |
+| Guan, *Localized conformal prediction* ([arXiv:2106.08460](https://arxiv.org/abs/2106.08460)) | **not read** (identified from the RLCP paper's related work) | cited below only as the origin of the localised-weights idea, on the strength of the RLCP paper's description |
+| Open Graph Benchmark, Hu et al. ([arXiv:2005.00687](https://arxiv.org/abs/2005.00687)) | full text | the dataset descriptions of ogbn-arxiv and ogbn-products, in particular how the splits are made |
 
 "Read in full" above means the sections listed; for the others I searched for the terms that matter to this question (degree, hub, selection, biased, non-uniform, covariate shift, exchangeability, limitations) and read the passages around every hit. I have not read every proof.
 
@@ -55,6 +58,11 @@ What I could not find in the papers I read, and what this repo can claim, **subj
 * **G4.** The negative result that a graph-aware calibrator (CaGCN) does not repair conformal coverage under this selection.
 
 What this repo does not claim: a new conformal method, a first observation of degree-dependent coverage, or a first use of degree weights.
+
+**Added with E13 to E15 (Parts K to M).**
+
+* *Localised conformal prediction is established.* RLCP (Hore and Barber 2023, read in full) weights calibration points by a kernel of the distance to the test point in a chosen feature space, gives marginal validity and a relaxed local-coverage guarantee, and is approximately robust to covariate shift. The `degwindow` method of this repo (a k-nearest-neighbour window in log-degree, without the randomised centre) is therefore an *application* of that idea with degree as the only covariate, not a new method, and is described as such. The finite-sample guarantee that RLCP proves comes from its randomisation, which `degwindow` does not have: its coverage is checked empirically (E15), and the over-coverage found there at small calibration sets (M-1) is a consequence.
+* *A real popularity-prioritised labelling is documented, but not run here.* The OGB paper (read in full) states that ogbn-products is split by sales rank (top 8% of products for training, next 2% for validation, the rest for testing) and says this "closely matches the real-world application where manual labeling is prioritized to important nodes in the network". That is a published, deliberate popularity-ordered labelling, which supports the premise of this repo that labels are not chosen uniformly. It says nothing about *degree*: whether sales rank correlates with co-purchase degree is not established by the paper, and the ogbn-products data could not be downloaded in the build environment, so no experiment uses it. E13 uses a different real process (labels exist for older papers, deployment is on newer ones) on ogbn-arxiv, where the measured degree shift is in the opposite direction from hub bias (Part K).
 
 ## Residual risk
 

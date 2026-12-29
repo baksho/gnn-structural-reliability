@@ -18,6 +18,14 @@ weighted  : weighted conformal under covariate shift (Tibshirani et al. 2019)
             transductive setting). Marginal guarantee under the shift if w is
             correct and nodes are independent - the latter is only approximately
             true on a graph, which is why we check coverage empirically.
+degwindow : degree-window conformal. For a test node the threshold is the conformal quantile of the k calibration
+            nodes nearest to it in log(1 + degree) (a one-dimensional k-nearest-neighbour window, so it never runs
+            out of calibration data: sparse degree regions borrow from the nearest degrees). This is the
+            deterministic "baseLCP" form of localized conformal prediction (Guan 2023; Hore and Barber 2023, who
+            add a randomised window centre to restore exact marginal validity) with degree as the only covariate.
+            Under selection that depends on degree only, calibration and test nodes of (nearly) equal degree are
+            exchangeable, so the window threshold targets coverage at each degree without bins. Not exactly valid in
+            finite samples: the guarantee is approximate and checked empirically (THEORY Part L).
 daps      : diffusion-adaptive scores (Zargarbashi et al., ICML 2023): scores are
             smoothed over the graph, S <- (1-l) S + l D^-1 A S, then standard split
             conformal is applied. Valid under exchangeability (the diffusion is a
@@ -147,6 +155,33 @@ def _weighted_sets(cal_s, S_test, strata, calib, test, alpha):
     return S_test <= q.view(-1, 1)
 
 
+def window_size(n_cal: int) -> int:
+    """Default window: 10% of the calibration nodes, at least 30 and at most 300 (never more than n_cal)."""
+    return min(n_cal, int(min(max(round(0.1 * n_cal), 30), 300)))
+
+
+def window_quantiles(cal_s: torch.Tensor, cal_deg: torch.Tensor, test_deg: torch.Tensor, alpha: float,
+                     k: int | None = None, gen: torch.Generator | None = None) -> torch.Tensor:
+    """Threshold for every test node from the k calibration nodes nearest in log(1 + degree).
+
+    Calibration nodes are sorted by log-degree (ties in a random order); the window of a test node is the block of
+    k consecutive calibration nodes centred on its position (clamped at the ends), which is the nearest-k set in one
+    dimension up to ties at the boundary. One quantile is computed per distinct test degree."""
+    n = cal_s.numel()
+    k = window_size(n) if k is None else min(int(k), n)
+    key = torch.log1p(cal_deg.double())
+    jit = torch.rand(n, generator=gen, dtype=torch.double) * 1e-9
+    order = torch.argsort(key + jit)
+    ks, ss = key[order], cal_s[order]
+    ud, inv = torch.unique(test_deg, return_inverse=True)
+    pos = torch.searchsorted(ks, torch.log1p(ud.double()))
+    lo = (pos - k // 2).clamp(0, n - k)
+    win = ss[lo.view(-1, 1) + torch.arange(k).view(1, -1)].sort(dim=1).values
+    r = math.ceil((k + 1) * (1 - alpha))
+    q_u = win[:, r - 1] if r <= k else torch.full((ud.numel(),), float("inf"), dtype=ss.dtype)
+    return q_u[inv]
+
+
 # ------------------------------------------------------------------ methods
 METHODS = ("standard", "daps", "mondrian", "weighted", "weighted_fine", "mondrian_weighted")
 
@@ -154,7 +189,8 @@ METHODS = ("standard", "daps", "mondrian", "weighted", "weighted_fine", "mondria
 def predict_sets(S: torch.Tensor, y: torch.Tensor, calib: torch.Tensor, test: torch.Tensor,
                  alpha: float = 0.1, method: str = "standard",
                  groups: torch.Tensor | None = None, deg: torch.Tensor | None = None,
-                 min_count: int = 20) -> torch.Tensor:
+                 min_count: int = 20, k_window: int | None = None,
+                 gen: torch.Generator | None = None) -> torch.Tensor:
     """Returns a boolean [len(test), C] prediction-set matrix.
 
     S:      [n, C] nonconformity score of every candidate label for every node.
@@ -172,6 +208,11 @@ def predict_sets(S: torch.Tensor, y: torch.Tensor, calib: torch.Tensor, test: to
     if method in ("standard", "daps"):
         q = conformal_quantile(cal_s, alpha)
         return S[test] <= q
+    if method == "degwindow":
+        if deg is None:
+            raise ValueError("degwindow needs deg")
+        q = window_quantiles(cal_s, deg[calib], deg[test], alpha, k_window, gen)
+        return S[test] <= q.view(-1, 1)
     if method == "weighted_fine":
         if deg is None:
             raise ValueError("weighted_fine needs deg")

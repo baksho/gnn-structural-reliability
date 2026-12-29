@@ -6,4 +6,3 @@ results/raw/*_quick.jsonl
 results/run_log.txt
 results/logits/
 results/raw/*.jsonl
-/Publication.docx
