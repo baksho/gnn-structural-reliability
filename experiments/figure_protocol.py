@@ -10,7 +10,7 @@ import pandas as pd
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 INK, MUTED, GRID = "#1f1f1f", "#6b6b6b", "#e6e6e6"
 plt.rcParams.update({"font.family": "serif", "font.serif": ["DejaVu Serif"], "mathtext.fontset": "dejavuserif",
-                     "font.size": 10, "axes.edgecolor": MUTED, "axes.labelcolor": INK, "xtick.color": MUTED,
+                     "font.size": 10, "svg.fonttype": "none", "axes.titleweight": "bold", "figure.titleweight": "bold", "axes.edgecolor": MUTED, "axes.labelcolor": INK, "xtick.color": MUTED,
                      "ytick.color": MUTED, "axes.spines.top": False, "axes.spines.right": False,
                      "axes.grid": True, "grid.color": GRID, "grid.linewidth": 0.8, "legend.frameon": False,
                      "figure.dpi": 130, "savefig.bbox": "tight"})
@@ -41,4 +41,4 @@ ax[1].set_title("(b) Worst of 10 degree bins (0.9 − coverage)", fontsize=10, l
 ax[2].set_title("(c) Share of test nodes given every class", fontsize=10, loc="left")
 ax[2].legend(fontsize=8)
 fig.tight_layout()
-fig.savefig(os.path.join(ROOT, "figures/e15_protocol.png"))
+fig.savefig(os.path.join(ROOT, "figures/e15_protocol.svg"))

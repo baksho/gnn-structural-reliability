@@ -29,7 +29,7 @@ METHOD_STYLE = {"standard": ("#6a4ce2", "o", "Standard CP"), "mondrian": ("#008a
 METHOD_ORDER = ("standard", "daps", "weighted", "weighted_fine", "mondrian", "mondrian_weighted")
 INK, MUTED, GRID = "#1f1f1f", "#6b6b6b", "#e6e6e6"
 plt.rcParams.update({"font.family": "serif", "font.serif": ["DejaVu Serif"], "mathtext.fontset": "dejavuserif",
-                     "font.size": 10, "axes.edgecolor": MUTED, "axes.labelcolor": INK, "xtick.color": MUTED,
+                     "font.size": 10, "svg.fonttype": "none", "axes.titleweight": "bold", "figure.titleweight": "bold", "axes.edgecolor": MUTED, "axes.labelcolor": INK, "xtick.color": MUTED,
                      "ytick.color": MUTED, "axes.spines.top": False, "axes.spines.right": False,
                      "axes.grid": True, "grid.color": GRID, "grid.linewidth": 0.8, "legend.frameon": False,
                      "figure.dpi": 130, "savefig.bbox": "tight"})
@@ -118,7 +118,7 @@ def e1(md):
     ax.legend(loc="lower right", fontsize=8)
     ax.set_xlim(-0.02, 1.02)
     ax.set_ylim(0.24, 1.03)
-    fig.savefig(os.path.join(FIG, "e1_accuracy_vs_homophily.png"))
+    fig.savefig(os.path.join(FIG, "e1_accuracy_vs_homophily.svg"))
     plt.close(fig)
 
     # P1/P3 check: argmin locations per seed
@@ -150,7 +150,7 @@ def e1(md):
     axes[0].set_ylabel("test accuracy")
     axes[0].legend(fontsize=8)
     fig.suptitle("E1. Accuracy by node-degree quintile at four homophily levels (P4); mean ± 95% CI, 5 seeds", fontsize=10, y=1.03)
-    fig.savefig(os.path.join(FIG, "e1_accuracy_by_degree.png"))
+    fig.savefig(os.path.join(FIG, "e1_accuracy_by_degree.svg"))
     plt.close(fig)
     slopes = []
     for h in (0.0, 0.1, 0.15, 0.4, 0.7, 0.9):
@@ -173,7 +173,7 @@ def e1(md):
     axes[0].set_ylabel("ECE (15 bins)")
     axes[1].legend(fontsize=8)
     fig.suptitle("E1. Expected calibration error vs homophily", fontsize=10, y=1.02)
-    fig.savefig(os.path.join(FIG, "e1_calibration.png"))
+    fig.savefig(os.path.join(FIG, "e1_calibration.svg"))
     plt.close(fig)
     md.append("### E1: ECE before/after temperature scaling and fitted T (mean over h grid)\n\n"
               + base.groupby("model")[["ece_raw", "ece_ts", "temperature"]].mean().round(3).to_markdown() + "\n")
@@ -229,7 +229,7 @@ def e3(md):
     fig.suptitle("E3. Conformal prediction under hub-biased labelling, P(labelled) ∝ (deg+1)^β; DC-CSBM h=0.7, α=0.1 (dotted = target 0.9);\n"
                  "mean ± 95% CI over 10 seeds × 20 calibration re-draws",
                  fontsize=10, y=1.02)
-    fig.savefig(os.path.join(FIG, "e3_selection_bias.png"))
+    fig.savefig(os.path.join(FIG, "e3_selection_bias.svg"))
     plt.close(fig)
 
     acc = agg(base, ["model", "beta"], ["acc", "ece_raw", "ece_ts", "calib_mean_deg", "test_mean_deg"])
@@ -275,7 +275,7 @@ def e4(md):
     axes[0, 0].legend(fontsize=7.5, loc="lower left")
     fig.suptitle("E4. Real graphs: coverage of the lowest-degree bin, random (β=0) vs hub-biased (β=1) labels;\n"
                  "α=0.1 (dotted = target), mean ± 95% CI over 5 seeds × 20 calibration re-draws", fontsize=10, y=1.02)
-    fig.savefig(os.path.join(FIG, "e4_real_low_degree_coverage.png"))
+    fig.savefig(os.path.join(FIG, "e4_real_low_degree_coverage.svg"))
     plt.close(fig)
 
 
@@ -369,7 +369,7 @@ def e5(md):
     axes[0].legend(fontsize=8, loc="best")
     fig.suptitle("E5. Degree effect vs depth (negative = low-degree nodes more accurate); mean ± 95% CI, 20 seeds",
                  fontsize=10, y=1.03)
-    fig.savefig(os.path.join(FIG, "e5_depth.png"))
+    fig.savefig(os.path.join(FIG, "e5_depth.svg"))
     plt.close(fig)
 
 
@@ -453,7 +453,7 @@ def e7(md):
         ax.set_ylabel("ECE(CaGCN) − ECE(TS)")
         ax.set_title("Per-node temperature versus one temperature (negative = CaGCN better)")
         ax.legend(ncol=3, loc="best")
-        fig.savefig(os.path.join(FIG, "e7_cagcn_vs_ts.png"))
+        fig.savefig(os.path.join(FIG, "e7_cagcn_vs_ts.svg"))
         plt.close(fig)
     cf = pd.DataFrame(conf)
     if len(cf):

@@ -11,7 +11,7 @@ import pandas as pd
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 INK, MUTED, GRID = "#1f1f1f", "#6b6b6b", "#e6e6e6"
 plt.rcParams.update({"font.family": "serif", "font.serif": ["DejaVu Serif"], "mathtext.fontset": "dejavuserif",
-                     "font.size": 10, "axes.edgecolor": MUTED, "axes.labelcolor": INK, "xtick.color": MUTED,
+                     "font.size": 10, "svg.fonttype": "none", "axes.titleweight": "bold", "figure.titleweight": "bold", "axes.edgecolor": MUTED, "axes.labelcolor": INK, "xtick.color": MUTED,
                      "ytick.color": MUTED, "axes.spines.top": False, "axes.spines.right": False,
                      "axes.grid": True, "grid.color": GRID, "grid.linewidth": 0.8, "legend.frameon": False,
                      "figure.dpi": 130, "savefig.bbox": "tight"})
@@ -62,5 +62,5 @@ ax[2].set_ylabel("marginal test coverage (target 0.90)")
 ax[2].set_title("E17: no tested correction repairs it", fontsize=10, color=INK)
 ax[2].legend(fontsize=8)
 fig.tight_layout()
-fig.savefig(os.path.join(ROOT, "figures/e16_e17_rlcp_products.png"))
+fig.savefig(os.path.join(ROOT, "figures/e16_e17_rlcp_products.svg"))
 print("saved")

@@ -11,7 +11,7 @@ import numpy as np
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 INK, MUTED, GRID = "#1f1f1f", "#6b6b6b", "#e6e6e6"
 plt.rcParams.update({"font.family": "serif", "font.serif": ["DejaVu Serif", "Times New Roman", "serif"], "mathtext.fontset": "dejavuserif",
-                     "svg.fonttype": "none", "font.size": 10, "axes.edgecolor": MUTED, "axes.labelcolor": INK, "xtick.color": MUTED,
+                     "svg.fonttype": "none", "axes.titleweight": "bold", "figure.titleweight": "bold", "font.size": 10, "axes.edgecolor": MUTED, "axes.labelcolor": INK, "xtick.color": MUTED,
                      "ytick.color": MUTED, "axes.spines.top": False, "axes.spines.right": False, "axes.grid": True, "grid.color": GRID,
                      "grid.linewidth": 0.8, "legend.frameon": False, "savefig.bbox": "tight"})
 COL = {"mlp": "#6a4ce2", "sgc": "#ec4647"}
@@ -85,5 +85,5 @@ ax[2].set_title("(c) 5th to 95th percentile band; dotted = best-seller calibrati
 ax[2].legend(fontsize=8, loc="lower right")
 fig.tight_layout()
 fig.savefig(os.path.join(ROOT, "figures/e18_products_diagnosis.svg"))
-fig.savefig("/tmp/e18_preview.png", dpi=110)
+fig.savefig("/tmp/e18_preview.png", dpi=110, format="png")
 print("saved")
