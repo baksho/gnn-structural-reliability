@@ -1,11 +1,11 @@
 # Can you trust a GNN on the nodes that matter?
 
-[![tests](https://github.com/baksho/gnn-structural-reliability/actions/workflows/ci.yml/badge.svg)](https://github.com/baksho/gnn-structural-reliability/actions/workflows/ci.yml)
-![python](https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white)
-![pytorch](https://img.shields.io/badge/PyTorch-from%20scratch-EE4C2C?logo=pytorch&logoColor=white)
-![tests](https://img.shields.io/badge/tests-72%20passing-brightgreen)
-![preregistered](https://img.shields.io/badge/predictions-pre--registered-blue)
-[![license](https://img.shields.io/badge/license-MIT-yellow.svg)](LICENSE)
+[![Tests](https://github.com/baksho/gnn-structural-reliability/actions/workflows/ci.yml/badge.svg)](https://github.com/baksho/gnn-structural-reliability/actions/workflows/ci.yml)
+![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
+![PyTorch](https://img.shields.io/badge/PyTorch-From%20Scratch-EE4C2C?logo=pytorch&logoColor=white)
+![Tests Passing](https://img.shields.io/badge/Tests-72%20Passing-brightgreen)
+![Pre-registered](https://img.shields.io/badge/Predictions-Pre--Registered-blue)
+[![License](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 **A controlled audit of how reliable GNN node classification is (accuracy, calibration and conformal coverage) across graph structure, with uncertainty fixes that carry guarantees.**
 
@@ -20,7 +20,7 @@ This repo asks four questions and answers them with controlled experiments:
 
 Everything is implemented from first principles in PyTorch: GCN, GraphSAGE and GAT layers, the graph generator, calibration, and every conformal method. PyG is used only to download datasets and as a numerical reference in tests.
 
-**Where to read what:** this README is the overview. [docs/THEORY.md](docs/THEORY.md) holds the derivations and every pre-registered prediction. [docs/RESULTS.md](docs/RESULTS.md) holds all results, every table and every figure, each linked to its data file. Experiment IDs (E1, E3 to E7) and prediction IDs (P1 to P4, C1 to C3, E5-x, E6-x, E7-x) are defined in the [experiment register](docs/THEORY.md#experiment-register) and the [prediction register](docs/THEORY.md#prediction-register).
+**Where to read what:** this README is the overview. [docs/THEORY.md](docs/THEORY.md) holds the derivations and every pre-registered prediction. [docs/RESULTS.md](docs/RESULTS.md) holds all results, every table and every figure, each linked to its data file. Experiment IDs (E1, E3 to E18) and prediction IDs (P1 to P4, C1 to C3, E5-x to E7-x, and G-x to P-x for the later parts) are defined in the [experiment register](docs/THEORY.md#experiment-register) and the [prediction register](docs/THEORY.md#prediction-register).
 
 ## Table of contents
 
@@ -101,7 +101,7 @@ Each stage maps to one module in [`src/gnnrel/`](src/gnnrel): `data/` (1–2), `
 
 ## Project setup
 
-**Experiment labels.** Wherever this section (or any other) refers to an experiment such as E5 or E6, the complete list is in the [experiment register](docs/THEORY.md#experiment-register) (also reproduced in [RESULTS.md](docs/RESULTS.md#experiments)): for each experiment, its question, design, code, raw data and outputs. The experiments are E1 and E3 to E7 as described here, plus the later E8 to E10 and the E6+/E6R extension listed in the register. **There is no E2:** that number was never assigned to an experiment, so the numbering skips it (the per-degree analysis, which one might look for under it, is part of E1). The labels were kept because they appear in file names, figures and results.
+**Experiment labels.** Wherever this section (or any other) refers to an experiment such as E5 or E6, the complete list is in the [experiment register](docs/THEORY.md#experiment-register) (also reproduced in [RESULTS.md](docs/RESULTS.md#experiments)): for each experiment, its question, design, code, raw data and outputs. The experiments are E1 and E3 to E7 as described here, plus the later E8 to E18 (selection theory, public-split evidence, inductive training, ogbn-arxiv, a practical audit-and-repair protocol, RLCP, and ogbn-products, a real catalogue labelled by sales rank) and the E6+/E6R extension, all listed in the register. The Main findings table below covers all of them (findings 12 to 22). **There is no E2:** that number was never assigned to an experiment, so the numbering skips it (the per-degree analysis, which one might look for under it, is part of E1). The labels were kept because they appear in file names, figures and results.
 
 Setup at a glance:
 
@@ -145,10 +145,16 @@ experiments/
   calibrators.py          E7: temperature scaling vs CaGCN vs per-degree temperature, on the saved logits
   cagcn_sensitivity.py    E7b: CaGCN learning rate / epochs / dropout
   parity_diagnostic.py    E5b: linear read-out of the propagation operator (post hoc)
-  analyze.py              tables + figures
+  analyze.py              tables + figures for E1 to E7
+  selection_theory.py, selection_evidence.py, inductive.py, arxiv.py       E8 to E13 (selection theory, public splits, inductive, ogbn-arxiv)
+  protocol.py, rlcp_replay.py                                              E14 to E16 (audit, degree-window conformal, RLCP)
+  products.py, products_weighted.py, products_diag.py,
+  products_recal.py, products_cw.py                                        E17 to E18c (ogbn-products)
+  analyze_*.py, figure_*.py                                                tables and figures for E6R to E18
+  reproduce_all.sh        every experiment, analysis and figure, in dependency order
 tests/                    72 tests (see Engineering)
 results/                  summary.md, per-experiment CSVs, raw/*.jsonl.gz
-figures/                  PNG figures
+figures/                  SVG figures
 docs/THEORY.md            derivations, experiment and prediction registers, pre-registered predictions
 docs/RESULTS.md           all results and findings, with figures, linked to the data files
 ```
@@ -163,13 +169,15 @@ pip install -e ".[dev]"
 make test          # < 1 min
 make smoke         # tiny version of every experiment
 make experiments   # full grid (E1 to E7): ~2,000 training runs, several hours on 2 CPU cores
-make figures       # results/*.csv, results/summary.md, figures/*.png
+make figures       # E1 to E7: results/*.csv, results/summary.md, figures/*.svg
+make reproduce     # E1 to E18c, all analyses and figures (needs ogbn-arxiv and ogbn-products archives, see below)
 ```
 
 * The committed [`results/raw/*.jsonl.gz`](results/raw) let `make figures` reproduce every table and plot without retraining. Logits (`results/logits/`) and downloaded data (`data/`) are not committed; E7 and E7b need the logits, so re-run `make experiments` to regenerate them.
 * Runs are resumable: every job is appended to a JSONL file as it finishes, and an interrupted `make experiments` continues where it stopped.
 * Bit-for-bit reproducibility needs one CPU thread (`torch.set_num_threads(1)`, which the experiment scripts and tests set), because scatter-add is not deterministic across threads.
 * ogbn-arxiv (E11, E12) is not downloaded by the code: unzip the OGB release yourself and set `GNNREL_ARXIV_DIR` to the folder that holds `raw/` and `split/` (`python experiments/arxiv.py e11 --part 0 --parts 2`, then `e12`; each job takes 3 to 23 minutes on one CPU core). The dataset is not part of this repository.
+* ogbn-products (E17 to E18c) is not downloaded by the code either: obtain the OGB archive yourself, then `python experiments/products.py prep ZIP` parses it once into a cache (`PRODUCTS_CACHE`, about 2 GB) and `products.py run` runs E17. `make reproduce` (that is, `experiments/reproduce_all.sh`) runs every experiment from E1 to E18c, every analysis and every figure in dependency order, resumable stage by stage; it needs `GNNREL_ARXIV_DIR`, `PRODUCTS_ZIP` and `PRODUCTS_CACHE` set.
 * Real-graph runs download data through PyTorch Geometric on first use. The Platonov et al. (2023) benchmarks were not reachable from the build environment (HTTP 403) and are not used.
 * Seeds: E1 5, E3 10, E4 10, E5 20, E6 3. A seed varies the graph sample (synthetic), the split and the initialisation together.
 * Full-grid runtime is several hours on 2 CPU cores; the E4 PubMed jobs dominate (GAT about 5 minutes per job).
@@ -200,6 +208,16 @@ Written before the full grid was run ([docs/THEORY.md](docs/THEORY.md)). Predict
 | **E6-2** tuning raises accuracy by < 0.03 for every model at h = 0.1 | **DISAGREED:** GAT +0.033 (max +0.079); MLP, GCN and GraphSAGE ≤ +0.005 |
 | **E6-3** the sign of GCN − MLP accuracy does not change with tuning | **AGREED** |
 | **E6-4** at h = 0.7 the lowest-degree bin is worse calibrated than the highest after tuning | **AGREED:** 0.035 vs 0.010 |
+| **G-1 … G-4** (Part G: sign, bound, dose-response, Mondrian fix) | **AGREED / PARTLY:** sign 26/26, bound 0/112 cells violated, dose-response 27/28 cells monotone, Mondrian 109/112 cells within ±0.02; failures concentrated in Chameleon at β' = 1 (17 bin-0 calibration nodes). See [E8](docs/RESULTS.md#e8) |
+| **H-1 … H-8** (Part H: tuning on 10 synthetic seeds and 4 real graphs) | **MIXED:** H-1 partly (vanishes under validation-NLL selection), H-2 agreed except my GAT expectation, H-3, H-4, H-5, H-7, H-8 agreed, **H-6 failed** (MLP on Chameleon and Squirrel gain 0.05 to 0.06 from tuning). See [E6+/E6R](docs/RESULTS.md#e6plus) |
+| **I-1 … I-5** (Part I: inductive setting) | **MOSTLY AGREED:** I-1, I-2 agreed; I-3 partly (GraphSAGE fails), I-4 partly (14/15). See [E10](docs/RESULTS.md#e10) |
+| **J-1 … J-6** (Part J: ogbn-arxiv) | **MOSTLY AGREED:** J-1, J-2, J-4, J-5 agreed; **J-3 failed** (MLP and GraphSAGE lose 0.021 to 0.024 of bin-0 coverage at β' = 1). See [E11/E12](docs/RESULTS.md#e11) |
+| **K-1 … K-4** (Part K: chronological labelling, E13) | **PARTLY AGREED:** K-1 agreed (audit rejects in 100% of draws for 2015 to 2017 and 95% for 2018; calibration lower in degree than test in every draw). K-2 **failed on sign**: the test coverage was *above* the calibration coverage in 30 of 30 cells (gap +0.003 to +0.024), not below it; the older-window-larger-gap half held (6 of 6 pairs). K-3 agreed: degree matching removed a median of 3.6% of the gap. K-4 descriptive. See [E13](docs/RESULTS.md#e13) |
+| **L-1 … L-5** (Part L: is A1 enough, E14) | **MOSTLY AGREED, headline failed:** **L-1 failed** (median explained fraction with 5 groups 0.73, threshold 0.80; 34% of 29 cells reach 0.8); L-2 agreed (finer groups help: exact strata +0.04, 20 groups +0.06); L-3 descriptive (median |ρ| within bins 0.062); L-4 agreed (crawl detected in 500 of 500); L-5 agreed (Mondrian above standard in 8 of 10 cells; Chameleon cells stay at 0.84 and 0.86). See [E14/E15](docs/RESULTS.md#e14) |
+| **M-1 … M-5** (Part M: practical recipe, E15) | **MOSTLY FAILED:** M-1 failed (degwindow over-covers by 0.011 to 0.018 on Cora and CiteSeer at β' = 0, 21 of 28 cells within 0.01), M-2 failed (degwindow has a higher full-set rate than Mondrian in 35 of 65 cells, mostly at β' ≤ 1), M-3 agreed (84% of cells), M-4 agreed (false alarm 0.040; power 1.00 in 24 of 24 cells), M-5 failed (ratio 1.034). By the pre-registered rule degwindow is **not** recommended over Mondrian-5. See [E14/E15](docs/RESULTS.md#e14) |
+| **N-1 … N-5** (Part N: RLCP baseline, E16) | **MIXED:** N-1 agreed (RLCP marginal coverage 0.900 to 0.910, all 28 cells ≥ 0.895), N-2 failed (RLCP is more than 2% larger than standard CP in 46% of cells, not 75%; mean ratio 1.039), N-3 agreed (RLCP does not beat Mondrian-5 or `degwindow`: shortfall difference −0.000 and −0.002), N-4 failed (full-set rate no higher than Mondrian-5's in 52% of 65 cells), N-5 agreed (closer to 0.90 than standard CP in 15 of 15 cells at β' = 2). See [E16](docs/RESULTS.md#e16) |
+| **O-1 … O-6** (Part O: sales-rank labelling on ogbn-products, E17) | **MOSTLY AGREED, with the cause not as assumed:** O-1 agreed (audit rejects in 120 of 120 draws, mean log-degree difference +1.17), O-2 agreed (standard-CP coverage 0.801 MLP, 0.779 SGC), **O-3 failed for the MLP** (ρ = −0.07 predicted over-coverage, observed 0.801; the sign held for SGC), O-4 agreed (explained fraction −0.02 and +0.22), O-5 agreed (0.901 and 0.900 with random calibration), O-6 descriptive: no degree-based method restores coverage. See [E17](docs/RESULTS.md#e17) |
+| **P-1 … P-5** (Part P: why the products coverage fails and what repairs it, E18) | **MIXED:** P-1 and P-2 agreed (the true-label score is uniform on the best-seller tier, KS 0.009 and 0.013, and not on the tail, KS 0.110 and 0.128; the model is overconfident there, tail temperature 1.61 and 2.08 against 0.93 and 1.01). P-3 failed (classwise CP 0.888 and 0.845, label-shift weights with the oracle class mix 0.862 and 0.819: class mix explains part of the gap, 62% for the MLP and 33% for SGC with oracle weights). P-4 failed without a repair (the nonlinear feature weighting reaches 0.841 and 0.947, the second with 24-label sets). P-5 failed narrowly (5th percentile 0.8585 for SGC at m = 200 against my bound of 0.86; mean coverage 0.891 to 0.903 for every m from 50 to 5,000). See [E18](docs/RESULTS.md#e18) |
 
 ### Main findings
 
@@ -218,6 +236,17 @@ Experiment IDs link to their entry in [RESULTS.md](docs/RESULTS.md).
 | 9 | **A graph-aware calibrator (CaGCN) does not beat temperature scaling where temperature scaling already works, and helps only partly where it does not.** On Cora, CiteSeer and PubMed it is *worse* by 0.011–0.021 ECE for GCN, GraphSAGE and GAT (10 seeds). None of 12 learning-rate, epoch and dropout settings, the details the paper leaves open, beats temperature scaling on Cora or CiteSeer (E7b, GCN base model, 5 seeds; the best setting, chosen on test and so optimistic, gives 0.039 vs 0.034 on Cora and 0.042 vs 0.033 on CiteSeer). On Squirrel it lowers ECE for GCN (−0.016 ± 0.011) and GAT (−0.015 ± 0.009) but not GraphSAGE (−0.004 ± 0.007); on Chameleon the intervals include 0. Under hub-biased labels on Squirrel it is worse than temperature scaling (+0.009 to +0.010). Accuracy is identical by construction. On the synthetic sweep there is no consistent difference. | [E7](docs/RESULTS.md#e7), [E7b](docs/RESULTS.md#e7b) |
 | 10 | **A better calibrator does not fix coverage under hub-biased labels.** On Squirrel at β = 1, standard conformal built on CaGCN probabilities covers 0.78–0.82 of the lowest-degree bin (temperature scaling: 0.78–0.81); Mondrian by degree gives 0.895–0.900 with CaGCN. Exploratory, not pre-registered: a per-degree-bin temperature, fitted on the same hub-biased validation nodes, lifts standard conformal to 0.86–0.88 without any conformal change. I have not tested why. | [E7](docs/RESULTS.md#e7) |
 | 11 | **The synthetic findings mostly survive tuning (3 seeds).** The GNN-versus-MLP ordering does not change (GCN − MLP: −0.204 → −0.211 at h = 0.1, +0.347 → +0.344 at h = 0.7) and the low-degree calibration gap at h = 0.7 stays (ECE after TS 0.035 vs 0.010). The under-confidence of finding 3 is largely a property of the default recipe: at h = 0.1 the MLP goes from −0.136 (confidence minus accuracy) to +0.005 with the configuration chosen by validation accuracy, and GCN from −0.055 to +0.004 with the one chosen by validation NLL. One pre-registered prediction failed: tuning raised GAT accuracy at h = 0.1 by +0.033 (max +0.079), not under 0.03. | [E6](docs/RESULTS.md#e6) |
+| 12 | **The coverage failure under hub-biased calibration has a simple explanation, but it is large in one graph only.** If calibration labels favour high degree, the standard-CP threshold is set by the high-degree score distribution; low-degree nodes then under-cover when they are harder and over-cover when they are easier (THEORY Part G). The sign was right in 26 of 26 significant cells, the bound TV × (per-bin coverage spread) held in every cell, and the effect grows with selection strength. In size, the bin-0 shortfall at β' = 1 is 0.024 on Squirrel and below 0.005 elsewhere. The sign statement was partly formulated after seeing E3/E4 results. | [E8](docs/RESULTS.md#e8) |
+| 13 | **Public benchmark training labels lean mildly toward hubs, not to the degree used in the simulations.** Maximum-likelihood β̂ = 0.36 (Cora), 0.27 (CiteSeer), 0.15 (PubMed, not significant); validation and test nodes show none. β = 1 to 2 is therefore a stress test and not an estimate of what benchmarks do. | [E9](docs/RESULTS.md#e9) |
+| 14 | **The findings are not specific to transductive training.** With models trained on the train+validation subgraph only, marginal validity holds in all 18 cells, the sign rule holds in 24 of 24 significant cells, and the Squirrel GCN under-coverage is larger than in the transductive control (0.037 vs 0.015). On Squirrel an MLP under-covers low-degree nodes most (0.063), so that effect is a property of the data, not of message passing. | [E10](docs/RESULTS.md#e10) |
+| 15 | **On a 169k-node real graph the effect is not small.** On ogbn-arxiv (user-supplied release; random splits, 3 seeds, 200-epoch cap) hub-biased calibration moves marginal coverage by 0.02 to 0.04 at β' = 1 to 2 (GraphSAGE and MLP under-cover, GCN over-covers because its low-degree bin is easier), the sign rule held in 12 of 12 cells, Mondrian restored bin-0 coverage in all 18 cells, and the results were the same inductively. The official time split is not hub-biased (β̂ between −0.13 and 0.16). | [E11/E12](docs/RESULTS.md#e11) |
+| 16 | **On a real chronological labelling process the audit sees the degree shift, but degree does not explain the coverage gap.** On ogbn-arxiv, calibrating on papers from 2015 to 2018 and testing on 2019 and later (model trained on papers up to 2014), calibration papers have lower mean log-degree than test papers in every draw (difference −0.25 for 2015 down to −0.05 for 2018, z from −19 to −4). The coverage gap is real but has the opposite sign from a hub-bias story (test over-covered by 0.003 to 0.024, larger for older windows), and matching the calibration degree mix to the test papers removes a median 3.6% of it. Calibrating on random 2019+ papers instead gives 0.8998, so the pipeline is valid. The gap comes from something other than degree that I did not identify. | [E13](docs/RESULTS.md#e13) |
+| 17 | **Degree explains most of the coverage failure under degree-biased labelling, not all.** Predicting the test coverage of standard CP from calibration data alone, by direct standardisation over degree groups, removes 73% (median; 5 groups) to 79% (20 groups) of the gap in the 29 cells where it is at least 0.01, and cuts the mean absolute prediction error over all cells from 0.0086 to 0.0026 to 0.0023. The pre-registered 80% with 5 groups was missed. A1 (scores depend on the node only through its degree bin) is an approximation with a measurable error, and the exact-degree version (Proposition 1') needs no assumption on scores but does need that labelling depends on degree only. | [E14](docs/RESULTS.md#e14) |
+| 18 | **Labelling by a random-walk crawl is detected by the audit in 500 of 500 crawls, and Mondrian by degree is not enough everywhere.** With 10 crawls per model on five graphs, Mondrian-5 raises the worst-of-10-bins coverage over standard CP in 8 of 10 cells; on Chameleon (395 calibration nodes) it stays at 0.84 to 0.86. Evaluated on its own five bins it is at 0.892 or above in every cell, so the shortfall appears when the bins are finer than the correction. | [E14](docs/RESULTS.md#e14) |
+| 19 | **No recipe beat Mondrian-5 by the pre-registered rule; the label-free audit works.** The audit (two-sample test on mean log-degree between calibration and test nodes) has a false-alarm rate of 0.040 and detects selection at β' = 1 in all 24 cells with at least 500 calibration nodes. The degree-window method (localised conformal prediction with degree as the covariate, an application of Hore and Barber 2023) gave no worst-bin gain over Mondrian-5 (mean shortfall difference +0.002, 95% interval −0.005 to +0.008), over-covers by 0.01 to 0.02 on Cora and CiteSeer (rounding at a window of 54 to 67 nodes), and is far worse on Squirrel at β' = 2 (worst-bin shortfall 0.070 against 0.016). It cuts the full-set rate on Chameleon, Squirrel and Actor at β' = 2 (0.12 to 0.13 against 0.43 to 0.52 on Chameleon and Squirrel). | [E15](docs/RESULTS.md#e14) |
+| 20 | **Randomized localized conformal prediction (RLCP) with degree as the covariate does no better than Mondrian-5 or the degree window.** It is valid (marginal coverage 0.900 to 0.910 in all 28 cells at β' = 0) and the closest of the four methods to 0.90 under strong selection (mean distance 0.009 against 0.023 for standard CP at β' = 2, in 15 cells), but its worst-bin shortfall is the same as Mondrian-5's (difference −0.000, interval [−0.005, +0.004]) and `degwindow`'s (−0.002, [−0.007, +0.003]). It is reported as a baseline; the recommendation is unchanged. | [E16](docs/RESULTS.md#e16) |
+| 21 | **A real, documented non-random labelling process breaks coverage by 0.10 to 0.12, the audit sees the degree shift, and degree is not the cause.** On ogbn-products with its official sales-rank split (labels for best sellers, deployment on the long tail), the labelled products have higher degree (mean log(1 + degree) 4.16 against 2.99; audit z ≈ 65, 120 of 120 draws), and standard CP calibrated on them covers 0.801 (MLP) and 0.779 (one-hop SGC) of the long tail; random calibration gives 0.901 and 0.900. Degree explains none of it for the MLP and a fifth for SGC, Mondrian-5, the degree window, RLCP and a linear feature-based density ratio all leave coverage at 0.80 to 0.82, and the shortfall is spread over the degree range (every decile is below 0.84). This is the first real case in this repo where coverage fails materially, and it shows that the audit can fire correctly while the degree-based repair does nothing. | [E17](docs/RESULTS.md#e17) |
+| 22 | **On ogbn-products the coverage failure is the model being overconfident on the long tail; nothing that uses only best-seller labels repairs it, and a few hundred random tail labels do.** The true-label APS score is uniform on the labelled tier (KS 0.009 and 0.013) and piles up above 0.9 on the tail (0.20 and 0.22 of nodes instead of 0.10); the tail-optimal temperature is 1.6 and 2.1 against 0.9 and 1.0. Label-shift weights with the oracle class mix reach 0.862 and 0.819, classwise CP reaches 0.888 and 0.845 only with sets of about 30 labels, nonlinear covariate weighting is unstable or buys coverage with 24-label sets, and weights on confidence do nothing. Calibrating on 200 random tail labels gives mean coverage 0.896 and 0.895 with sets of 6.5 and 9.0 labels (against 3.5 and 2.7 under best-seller calibration); a single run at that size can land near 0.86. Refitting the temperature on half the labels makes sets larger (E18b). See [E18](docs/RESULTS.md#e18) |
 
 ### What did not hold up
 
@@ -231,29 +260,29 @@ The honest version of the story includes what *didn't* hold up:
 
 **E1: accuracy vs homophily** (DC-CSBM, 5 classes, mean degree 10, 5 seeds; dashed lines are the predictions from [THEORY.md](docs/THEORY.md))
 
-![E1 accuracy](figures/e1_accuracy_vs_homophily.png)
+![E1 accuracy](figures/e1_accuracy_vs_homophily.svg)
 
 **E3: conformal prediction under hub-biased labelling** (10 seeds × 20 calibration re-draws)
 
-![E3](figures/e3_selection_bias.png)
+![E3](figures/e3_selection_bias.svg)
 
 **E4: real graphs, coverage of the lowest-degree bin** (10 seeds)
 
-![E4](figures/e4_real_low_degree_coverage.png)
+![E4](figures/e4_real_low_degree_coverage.svg)
 
 **E5: degree effect vs depth** (GCN with 1, 2, 3 layers; 20 seeds; Δ = accuracy of the top degree quintile minus the bottom one, negative = low-degree nodes better)
 
-![E5](figures/e5_depth.png)
+![E5](figures/e5_depth.svg)
 
 **E7: CaGCN versus temperature scaling on the real graphs** (10 seeds; paired difference in ECE, negative = CaGCN better)
 
-![E7](figures/e7_cagcn_vs_ts.png)
+![E7](figures/e7_cagcn_vs_ts.svg)
 
 The remaining figures (accuracy by degree quintile, calibration before and after temperature scaling) are in [RESULTS.md](docs/RESULTS.md#e1). The pre-registered checks are in [results/summary.md](results/summary.md).
 
 ## Limitations
 
-* Transductive node classification only; no inductive or temporal settings and no link prediction.
+* Node classification only, no link prediction. The main grid is transductive; the inductive setting (E10, E11) and one chronological labelling process (E13) were tested, but with fewer graphs and seeds.
 * Tuning was tested only on the synthetic sweep (E6): 3 seeds, three homophily values, a 9-point grid of weight decay × dropout, and selection on validation accuracy. Every other experiment uses one fixed configuration. Tuning hidden size, learning rate or depth, and tuning on the real graphs, were not done.
 * CaGCN is my re-implementation from the paper. Its learning rate, epoch count and dropout are not stated there, so I used Kipf and Welling's values and checked 12 alternatives (E7b). I did not read the authors' code in full; their README gives a learning rate of 0.01 and weight decay of 5e-3 for the calibration model, which match mine. Their protocol differs from mine (the paper uses 500 validation nodes; I use 10% of the nodes), which could change the comparison with temperature scaling.
 * The E7 conformal results use the standard and Mondrian methods only, and the per-degree-bin temperature result (finding 10) is exploratory.
