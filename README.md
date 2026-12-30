@@ -250,10 +250,8 @@ Experiment IDs link to their entry in [RESULTS.md](docs/RESULTS.md).
 
 ### What did not hold up
 
-The honest version of the story includes what *didn't* hold up:
-
 * **Prediction P4: the first half is strong, the reversal is small, and my depth explanation is only partly supported.** On the homophilous side, low-degree nodes are clearly less accurate (GCN at h = 0.7: 0.907 vs 0.996 for the top bin). The reversal near h\* was not significant with 5 seeds (−0.024 ± 0.038). With 20 seeds (E5) it is, but it is small: the top-minus-bottom-quintile gap of a 2-layer GCN is −0.026 ± 0.020 at h = 0.10 and −0.029 ± 0.017 at h = 0.15. My pre-registered follow-up ([THEORY.md Part C](docs/THEORY.md#part-c-follow-up-on-p4-does-depth-erase-the-low-degree-advantage-e5-1-to-e5-5)) said a second layer erases a 1-layer reversal. That held at h = 0.15 (Δ₁ − Δ₂ = −0.059 ± 0.021) but not at h = 0.10 (−0.006 ± 0.019). The secondary prediction (3 layers ≥ 2 layers) failed in both cases. 1- and 3-layer GCNs sit near chance (0.20–0.24) while 2 layers reach about 0.40. A post hoc test shows this is a property of the propagation operator, not of training: a logistic regression on the propagated features Â^k X, with no neural network, reproduces the GCN accuracy at every depth to within 0.005 ([THEORY.md Part D](docs/THEORY.md#part-d-why-do-1--and-3-layer-gcns-sit-near-chance-while-2-layers-do-not-e5b-post-hoc)). At k = 1 the class signal flips sign for high-degree nodes, which fits the odd/even pattern; at k = 3 the sign flip is only partly visible and I have not tested what else contributes.
-* **Finding 4 does not transfer to GCN on real citation graphs.** I don't have a tested explanation for that, so I offer none. On Squirrel the MLP also covers only 0.875 of the lowest-degree bin with a random split, so the low-degree gap there is not specific to graph models.
+* **Finding 4 does not transfer to GCN on real citation graphs.** On Squirrel the MLP also covers only 0.875 of the lowest-degree bin with a random split, so the low-degree gap there is not specific to graph models.
 * **The graph does not always help.** On Actor the MLP (0.346) beats GCN (0.297), as P2 predicts for edge homophily ≈ 0.2. On Chameleon and Squirrel GNNs beat the MLP by 0.10–0.17.
 
 ### Key figures
