@@ -290,6 +290,48 @@ The remaining figures (accuracy by degree quintile, calibration before and after
 * The heterophilous real graphs are Chameleon, Squirrel and Actor, with my own deduplication; the filtered Platonov et al. benchmarks were not downloadable (HTTP 403). Results on all real graphs use 10 seeds; Chameleon's intervals are still wide.
 * The real-graph degree observations (E4 accuracy by degree quintile) are descriptive. On Chameleon, low-degree nodes are *more* accurate than high-degree ones for the GNNs (paired low − high: GCN +0.15 ± 0.04, GAT +0.19 ± 0.06, GraphSAGE +0.22 ± 0.03; MLP +0.07 ± 0.03), which is in the direction of the P4 reversal. It was not tested, and degree is confounded with page popularity there.
 
+## Next steps
+
+Each item below is a plan, not a result. Every experiment is pre-registered in [docs/THEORY.md](docs/THEORY.md) before it runs, and failures are reported as failures. Items are ordered by how much they would strengthen the main claim: *the audit detects a degree shift, the failure comes from miscalibration on the shifted population (the uniformity identity, Part P), and the repair is a labelling protocol, not yet a label-free method.*
+
+### A. Open questions from the ogbn-products analysis (E18)
+
+- [ ] **Explain the within-class overconfidence.** Class mix explains only part of the tail's miscalibration (oracle label-shift weights close 62% of the coverage gap for the MLP and 33% for SGC). Decompose the remainder: per-class calibration error on the tail against the validation tier, dependence on degree within a class, and on neighbour-label agreement. Pre-register which of these should explain it and by how much.
+- [ ] **Test a label-shift estimate built from predictions.** Estimate the tail's class proportions without labels (black-box shift estimation or an EM estimate on the model's predicted probabilities) and use them as weights. The oracle weights reach only 0.862 (MLP) and 0.819 (SGC), so an estimate should not do better. The test is whether it comes close to the oracle, and whether it fails the same way on both models.
+- [ ] **Test Ding et al.'s clustered conformal prediction itself.** E18 used classwise conformal with exact infinite thresholds and a standard-threshold fallback, both exploratory. Run the actual method (cluster classes by their score distributions, calibrate per cluster, null cluster for rare classes) on ogbn-products, with their cluster-number selection rule, and compare it to the two exploratory variants.
+- [ ] **Replace the post hoc class-support counts with a pre-registered data audit.** The counts in E18 (13 classes absent from the validation tier, class 42 with 32,500 tail nodes and none in training) were computed after the results were known. Specify before any run which support statistics are reported (classes with fewer than 1/α − 1 = 9 calibration points, classes absent from training or calibration), restrict the deployment-time version to calibration-side counts, which are all a practitioner has, and recompute them on every real graph in the repository.
+- [ ] **Run the E18 repairs on a second real graph.** Every claim about why products fails and what repairs it rests on one dataset and two models (MLP, SGC); a GNN trained end to end and a second catalogue-style graph would show whether it is a property of the setting or of this dataset.
+
+### B. A method contribution
+
+- [ ] **Try to build a conformal method that repairs the tail without tail labels.** Weighted, Mondrian, degree-window, localised (Hore and Barber) and RLCP conformal prediction are all prior work and are baselines here. Candidates to pre-register and test: calibrating on a score that is itself corrected for the miscalibration the audit can see (for example a degree-dependent temperature fitted on calibration labels and extrapolated), a Mondrian partition by predicted class and degree jointly, and a certificate that bounds the tail coverage from the audit statistic plus a small label budget. A method counts as new only after a full-text check against the prior-work list in [docs/PRIOR_WORK.md](docs/PRIOR_WORK.md). Failing the novelty check does not drop an idea; the question is then which specific gap it closes.
+- [ ] **Make the uniformity identity usable.** With randomised APS and a calibrated model the true-label score is uniform, so coverage failure equals non-uniform true-label scores on the target. Turn this into a bound on the coverage deficit in terms of a Kolmogorov distance, with a finite-sample (DKW-type) interval computed from m tail labels, and check how often it covers the realised deficit.
+- [ ] **A label budget with a guarantee.** E18's budget experiment (random tail labels, m from 50 to 5,000) failed narrowly on its lower-tail bound (5th percentile 0.8585 and 0.8607 at m = 200, against 0.86 predicted). Derive the budget needed for coverage within a stated tolerance with stated probability, using exact binomial or Clopper-Pearson intervals, and test it.
+- [ ] **A label-free decision rule.** The audit fired on ogbn-arxiv's chronological split with the shift in the opposite direction and coverage stayed above 0.90, so a degree shift alone does not imply failure. Learn or derive a rule that combines the audit statistic with a label-free miscalibration signal (confidence or entropy by degree bin) and report its false-alarm and miss rates across all real settings.
+
+### C. Wider evidence
+
+- [ ] **More real settings with a documented non-random labelling mechanism.** Two are tested (chronological labelling on ogbn-arxiv, sales-rank labelling on ogbn-products). Add at least one more where both labelled tiers and the labelling rule are public, and report the audit, the coverage and the repair there too.
+- [ ] **Power and false-alarm curves for the audit.** Report the false-positive rate under random labelling and the detection rate against selection strength and calibration-set size, with intervals, on both synthetic and real graphs.
+- [ ] **Further conformal baselines.** CF-GNN (Huang et al.), SNAPS and RAPS or a plain LAC/THR score in place of APS, to check that the uniformity explanation is not specific to randomised APS. Also vary α (0.05, 0.2) and the calibration-set size.
+- [ ] **More architectures and depth.** Depth is varied only for GCN. Add GAT and MLP depth, and one model beyond message passing on the first-order neighbourhood (APPNP or GCNII, and a graph transformer if memory allows).
+- [ ] **Tuning on the real graphs.** Tune hidden size, learning rate and depth on a real graph and check that findings 1 to 11 survive; extend E6 beyond three seeds and three homophily values.
+- [ ] **A fair CaGCN comparison.** Re-run E7 with the original protocol (500 validation nodes) and check the authors' released code in full.
+- [ ] **Graph dependence.** Test weighted and standard conformal coverage separately for test nodes with and without calibration-node neighbours, since graph dependence breaks exchangeability and validity is only shown empirically here.
+- [ ] **Larger heterophilous benchmarks.** Retry the filtered Platonov et al. datasets when a reachable source is available (the first attempt returned HTTP 403), and test the Chameleon low-degree reversal (the P4 direction) instead of only describing it.
+- [ ] **More seeds on the large graphs.** ogbn-arxiv and ogbn-products use few seeds; add seeds and report intervals for every headline number there.
+
+### D. Theory
+
+- [ ] **Beyond the linear, single-layer, degree-homogeneous approximation.** Extend Part A to several layers and to degree-heterogeneous graphs, and check which predicted signs and locations survive.
+- [ ] **Link prediction.** The same audit (accuracy, calibration and coverage by endpoint degree) for link prediction, as a separate study.
+
+### E. Paper and release
+
+- [ ] **Write the paper** in the JMLR/PMLR template (at most 20 pages), with one headline claim, the pre-registration record as evidence, a reproducibility statement and a limitations section taken from this README. Target COPA 2027, with LoG 2027 as the second choice; confirm both venues' deadlines and formats from their official pages before planning around them.
+- [ ] **Consolidate the figures** into one story (shift detected, failure explained, repair tested) and make each figure self-contained.
+- [ ] **Reproducibility.** Run `make reproduce` on a clean machine, pin package versions in a lock file, add a small smoke run to CI that exercises every experiment script, and archive a tagged release with a DOI.
+
 ## References
 
 All entries were checked against the publisher or proceedings page, arXiv, or DBLP (Dec 2026). Links go to the canonical version.
