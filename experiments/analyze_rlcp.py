@@ -61,7 +61,8 @@ def main():
             bad += 1
     md = ["# E16: RLCP baseline (Part N)\n",
           f"Reproduction check: {len(new)} replayed rows compared with the stored E14/E15 rows on every stored field. Mismatching rows: **{bad}**. "
-          f"Known exception: {exc} crawl rows of Chameleon and Squirrel differ in the `degwindow_*` fields only (mean absolute coverage difference {np.mean(diffs):.4f}, maximum {np.max(diffs):.4f}), because the stored rows come from the repair run whose random stream for degwindow's tie-breaking differs from a full pass; the replay's values are used here so that degwindow and RLCP come from the same pass.\n"]
+          + (f"Known exception: {exc} crawl rows of Chameleon and Squirrel differ in the `degwindow_*` fields only (mean absolute coverage difference {np.mean(diffs):.4f}, maximum {np.max(diffs):.4f}), because the stored rows come from the repair run whose random stream for degwindow's tie-breaking differs from a full pass; the replay's values are used here so that degwindow and RLCP come from the same pass.\n"
+             if exc else "The stored rows come from a full clean pass of `protocol.py`, so there is no exception: every field of every row is reproduced.\n")]
     assert bad == 0, "replay does not reproduce the stored rows"
     R = [r for r in new if r["sel"] in ("beta", "crawl")]
     cells = []
