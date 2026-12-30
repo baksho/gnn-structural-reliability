@@ -52,7 +52,7 @@ def jobs():
         if m and int(m[3]) in SEEDS:
             out.append(dict(src="e4", graph=m[1], model=m[2], seed=int(m[3]), file=fn))
     for fn in sorted(os.listdir(os.path.join(ROOT, "results/logits/e3"))):
-        m = re.fullmatch(r"csbm_h0\.7_(gcn|sage|gat|mlp)_s(\d+)_b0\.0\.pt", fn)
+        m = re.fullmatch(r"csbm_h0\.7_(gcn|sage|gat|mlp)(?:_L2)?_s(\d+)_b0\.0\.pt", fn)
         if m and int(m[2]) in SEEDS:
             out.append(dict(src="e3", graph="csbm_h0.7", model=m[1], seed=int(m[2]), file=fn))
     return out

@@ -25,7 +25,7 @@ ORIG_EVAL = proto.eval_methods
 
 def eval_with_rlcp(S, y, deg, g5, g10, cal, te, gen, row):
     ORIG_EVAL(S, y, deg, g5, g10, cal, te, gen, row)
-    ident = f"{row['file']}|{row['src']}|{row['sel']}|{row.get('beta')}|{row['draw']}"
+    ident = f"{row['file'].replace('_L2_', '_')}|{row['src']}|{row['sel']}|{row.get('beta')}|{row['draw']}"
     g = torch.Generator().manual_seed(zlib.crc32(ident.encode()))
     t0 = time.time()
     sets = predict_sets(S, y, cal, te, proto.ALPHA, "rlcp", g5, deg, gen=g)
